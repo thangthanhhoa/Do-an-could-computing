@@ -3,7 +3,6 @@ import hashlib
 import hmac
 import json
 import os
-import random
 import time
 from typing import Dict, List, Literal, Optional
 
@@ -16,7 +15,7 @@ load_dotenv()
 
 app = FastAPI(
     title="Fed+ Portfolio RL API & Gemini Advisor",
-    version="2.0.0",
+    version="2.1.0",
 )
 
 app.add_middleware(
@@ -28,8 +27,12 @@ app.add_middleware(
 )
 
 AUTH_SECRET = os.getenv("AUTH_SECRET", "fedplus-cloud-rl-secret-key-2026")
+BASE_DIR = os.path.dirname(__file__)
+DATA_CSV_PATH = os.path.join(BASE_DIR, "data", "sp500_prices.csv")
+RESULTS_FILE = os.path.join(BASE_DIR, "results", "training_results.json")
+MODELS_DIR = os.path.join(BASE_DIR, "models")
 
-# Demo accounts with 2 roles only: admin & trader (supports multiple isolated traders)
+# Demo accounts with 2 roles: admin & trader
 USERS = {
     "admin": {
         "password": "admin123",
@@ -40,148 +43,146 @@ USERS = {
     "trader": {
         "password": "123456",
         "role": "trader",
-        "display_name": "Trader 1 (Tech Node)",
+        "display_name": "Trader 1 (Client Node 1)",
         "node_id": "trader-node-1",
     },
     "trader2": {
         "password": "123456",
         "role": "trader",
-        "display_name": "Trader 2 (Finance Node)",
+        "display_name": "Trader 2 (Client Node 2)",
         "node_id": "trader-node-2",
     },
     "trader3": {
         "password": "123456",
         "role": "trader",
-        "display_name": "Trader 3 (Energy & Health Node)",
+        "display_name": "Trader 3 (Client Node 3)",
         "node_id": "trader-node-3",
     },
 }
 
-# In-memory state (shared between Admin, Trader, and Gemini Advisor)
-STATE = {
-    "algorithm": "Fed+",
-    "current_round": 10,
-    "total_rounds": 10,
-    "mu_regularization": 0.05,
-    "metrics": {
-        "fed_plus": {"annual_return": 24.5, "sharpe_ratio": 1.86, "max_drawdown": -6.8},
-        "fed_avg": {"annual_return": 16.2, "sharpe_ratio": 1.42, "max_drawdown": -10.4},
-        "local_only": {"annual_return": 11.4, "sharpe_ratio": 1.15, "max_drawdown": -13.2},
-        "sp500_bh": {"annual_return": 15.4, "sharpe_ratio": 1.28, "max_drawdown": -11.5},
-    },
-    "allocation": {
-        "NVDA": 24,
-        "MSFT": 22,
-        "AAPL": 18,
-        "JPM": 14,
-        "JNJ": 12,
-        "CASH": 10,
-    },
-    "stock_prices": {
-        "NVDA": 142.5,
-        "MSFT": 425.0,
-        "AAPL": 228.5,
-        "JPM": 240.0,
-        "JNJ": 155.0,
-    },
-    "portfolios": {
-        "trader-node-1": {
-            "cash": 2584.5,
-            "holdings": {"NVDA": 20, "MSFT": 6, "AAPL": 10, "JPM": 7, "JNJ": 8},
-            "trades": [
-                {
-                    "id": "TRD-1001",
-                    "time": "10:15:00",
-                    "side": "BUY",
-                    "ticker": "NVDA",
-                    "quantity": 10,
-                    "price": 142.5,
-                    "fee": 1.43,
-                    "total": 1426.43,
-                },
-                {
-                    "id": "TRD-1002",
-                    "time": "11:05:00",
-                    "side": "BUY",
-                    "ticker": "MSFT",
-                    "quantity": 3,
-                    "price": 425.0,
-                    "fee": 1.28,
-                    "total": 1276.28,
-                },
-            ],
+
+def _make_clean_initial_state() -> dict:
+    """Zero-mock clean state ready to receive real S&P 500 data from team members."""
+    zero_metric = {"annual_return": 0.0, "sharpe_ratio": 0.0, "max_drawdown": 0.0}
+    return {
+        "has_real_data": False,
+        "dataset_info": None,
+        "algorithm": "Fed+",
+        "current_round": 0,
+        "total_rounds": 0,
+        "mu_regularization": 0.05,
+        "train_period": None,
+        "test_period": None,
+        "trained_at": None,
+        "metrics": {
+            "fed_plus": dict(zero_metric),
+            "centralized": dict(zero_metric),
+            "fed_avg": dict(zero_metric),
+            "local_only": dict(zero_metric),
+            "sp500_bh": dict(zero_metric),
         },
-        "trader-node-2": {
-            "cash": 3420.0,
-            "holdings": {"NVDA": 8, "MSFT": 4, "AAPL": 6, "JPM": 16, "JNJ": 4},
-            "trades": [
-                {
-                    "id": "TRD-2001",
-                    "time": "09:45:00",
-                    "side": "BUY",
-                    "ticker": "JPM",
-                    "quantity": 10,
-                    "price": 240.0,
-                    "fee": 2.4,
-                    "total": 2402.4,
-                },
-            ],
+        "allocation": {},
+        "stock_prices": {},
+        "portfolios": {
+            "trader-node-1": {"cash": 10000.0, "holdings": {}, "trades": []},
+            "trader-node-2": {"cash": 10000.0, "holdings": {}, "trades": []},
+            "trader-node-3": {"cash": 10000.0, "holdings": {}, "trades": []},
         },
-        "trader-node-3": {
-            "cash": 4125.0,
-            "holdings": {"NVDA": 5, "MSFT": 3, "AAPL": 5, "JPM": 5, "JNJ": 18},
-            "trades": [
-                {
-                    "id": "TRD-3001",
-                    "time": "10:30:00",
-                    "side": "BUY",
-                    "ticker": "JNJ",
-                    "quantity": 12,
-                    "price": 155.0,
-                    "fee": 1.86,
-                    "total": 1861.86,
-                },
-            ],
-        },
-    },
-    "nodes": [
-        {
-            "id": "trader-node-1",
-            "owner": "trader",
-            "sector": "Tech (AAPL, MSFT, NVDA)",
-            "balance": 12450,
-            "status": "Online",
-            "round": "10/10",
-            "loss": 0.042,
-        },
-        {
-            "id": "trader-node-2",
-            "owner": "trader2",
-            "sector": "Finance (JPM, BAC, GS)",
-            "balance": 11820,
-            "status": "Online",
-            "round": "10/10",
-            "loss": 0.051,
-        },
-        {
-            "id": "trader-node-3",
-            "owner": "trader3",
-            "sector": "Energy & Health (XOM, JNJ)",
-            "balance": 11340,
-            "status": "Online",
-            "round": "10/10",
-            "loss": 0.047,
-        },
-    ],
-    "equity_curve": [
-        {"month": "T1", "fedPlus": 10000, "fedAvg": 10000, "localOnly": 10000, "sp500": 10000},
-        {"month": "T2", "fedPlus": 10420, "fedAvg": 10210, "localOnly": 10150, "sp500": 10180},
-        {"month": "T3", "fedPlus": 10890, "fedAvg": 10380, "localOnly": 9980, "sp500": 10290},
-        {"month": "T4", "fedPlus": 11250, "fedAvg": 10610, "localOnly": 10240, "sp500": 10450},
-        {"month": "T5", "fedPlus": 11780, "fedAvg": 10890, "localOnly": 10410, "sp500": 10620},
-        {"month": "T6", "fedPlus": 12450, "fedAvg": 11240, "localOnly": 10590, "sp500": 10910},
-    ],
-}
+        "nodes": [
+            {
+                "id": "trader-node-1",
+                "owner": "trader",
+                "sector": "Client Partition 1 (Chờ nạp dữ liệu)",
+                "balance": 10000.0,
+                "status": "Online",
+                "round": "0/0",
+                "loss": 0.0,
+            },
+            {
+                "id": "trader-node-2",
+                "owner": "trader2",
+                "sector": "Client Partition 2 (Chờ nạp dữ liệu)",
+                "balance": 10000.0,
+                "status": "Online",
+                "round": "0/0",
+                "loss": 0.0,
+            },
+            {
+                "id": "trader-node-3",
+                "owner": "trader3",
+                "sector": "Client Partition 3 (Chờ nạp dữ liệu)",
+                "balance": 10000.0,
+                "status": "Online",
+                "round": "0/0",
+                "loss": 0.0,
+            },
+        ],
+        "equity_curve": [],
+    }
+
+
+STATE = _make_clean_initial_state()
+
+
+def _refresh_dataset_info():
+    if os.path.exists(DATA_CSV_PATH):
+        try:
+            from rl.data_loader import load_real_dataset
+
+            df, tickers, bench = load_real_dataset(DATA_CSV_PATH)
+            STATE["dataset_info"] = {
+                "rows": len(df),
+                "tickers": tickers,
+                "benchmark": bench,
+                "start_date": df.index[0].strftime("%Y-%m-%d"),
+                "end_date": df.index[-1].strftime("%Y-%m-%d"),
+            }
+            STATE["stock_prices"] = {sym: round(float(df[sym].iloc[-1]), 2) for sym in tickers}
+            for pf in STATE["portfolios"].values():
+                for sym in tickers:
+                    pf["holdings"].setdefault(sym, 0)
+            return
+        except Exception:
+            pass
+    STATE["dataset_info"] = None
+
+
+def _apply_results_dict(res: dict):
+    STATE["has_real_data"] = True
+    STATE["current_round"] = res.get("federated_rounds", 0)
+    STATE["total_rounds"] = STATE["current_round"]
+    STATE["mu_regularization"] = res.get("mu_regularization", STATE["mu_regularization"])
+    STATE["metrics"] = res.get("metrics", STATE["metrics"])
+    STATE["allocation"] = res.get("allocation", {})
+    STATE["stock_prices"] = res.get("stock_prices", STATE["stock_prices"])
+    STATE["equity_curve"] = res.get("equity_curve", [])
+    STATE["train_period"] = res.get("train_period")
+    STATE["test_period"] = res.get("test_period")
+    STATE["trained_at"] = res.get("trained_at")
+
+    losses = res.get("node_losses", {})
+    for node in STATE["nodes"]:
+        nid = node["id"]
+        node["round"] = f"{STATE['current_round']}/{STATE['total_rounds']}"
+        if nid in losses:
+            node["loss"] = losses[nid]
+
+    for pf in STATE["portfolios"].values():
+        for sym in STATE["stock_prices"]:
+            pf["holdings"].setdefault(sym, 0)
+
+
+def _load_startup_data():
+    _refresh_dataset_info()
+    if os.path.exists(RESULTS_FILE):
+        try:
+            with open(RESULTS_FILE, "r", encoding="utf-8") as f:
+                _apply_results_dict(json.load(f))
+        except Exception as exc:
+            print(f"[startup] Warning loading {RESULTS_FILE}: {exc}")
+
+
+_load_startup_data()
 
 
 # --- Simple HMAC Signed Token Helpers ---
@@ -247,7 +248,7 @@ class NodeCreateRequest(BaseModel):
     sector: str
     balance: float = 10000.0
     status: Literal["Online", "Offline"] = "Online"
-    loss: float = 0.055
+    loss: float = 0.0
 
 
 class NodeUpdateRequest(BaseModel):
@@ -259,6 +260,20 @@ class NodeUpdateRequest(BaseModel):
 
 class AllocationUpdateRequest(BaseModel):
     allocation: Dict[str, float]
+
+
+class CsvUploadRequest(BaseModel):
+    filename: str = "sp500_prices.csv"
+    content: str
+
+
+class ResultsUploadRequest(BaseModel):
+    results: dict
+
+
+class TrainTriggerRequest(BaseModel):
+    federated_rounds: int = 10
+    local_epochs: int = 4
 
 
 class TradeRequest(BaseModel):
@@ -278,57 +293,44 @@ class ChatRequest(BaseModel):
 
 
 def build_portfolio_context() -> str:
-    alloc_str = ", ".join(f"{k}: {v}%" for k, v in STATE["allocation"].items())
+    if not STATE["has_real_data"]:
+        ds_msg = (
+            f"Đã nạp CSV ({STATE['dataset_info']['rows']} phiên, mã: {', '.join(STATE['dataset_info']['tickers'])}), đang chờ bấm Huấn luyện."
+            if STATE["dataset_info"]
+            else "Hệ thống hiện đang ở trạng thái sạch (chưa nạp dữ liệu CSV / chưa chạy huấn luyện)."
+        )
+        return f"Trạng thái hệ thống Fed+ S&P 500: {ds_msg}"
+
+    alloc_str = ", ".join(f"{k}: {v}%" for k, v in STATE["allocation"].items()) or "Chưa có"
     m = STATE["metrics"]
     nodes_str = "\n".join(
         f"- {n['id']} ({n['sector']}): Trạng thái={n['status']}, Số dư=${n['balance']:,.0f}, Loss={n['loss']}"
         for n in STATE["nodes"]
     )
     return f"""
-Dữ liệu hiện tại của hệ thống Quản lý Danh mục Đầu tư Liên hợp ({STATE['algorithm']} trên S&P 500):
-- Thuật toán đang chọn: {STATE['algorithm']} | Vòng huấn luyện: Round {STATE['current_round']}/{STATE['total_rounds']} | Hệ số Regularization mu = {STATE['mu_regularization']}
-- Tỷ trọng phân bổ tài sản khuyến nghị: {alloc_str}
-- Chỉ số hiệu suất:
-  + Fed+ (Đề xuất): Annual Return = {m['fed_plus']['annual_return']}%, Sharpe Ratio = {m['fed_plus']['sharpe_ratio']}, Max Drawdown = {m['fed_plus']['max_drawdown']}%
-  + FedAvg: Annual Return = {m['fed_avg']['annual_return']}%, Sharpe Ratio = {m['fed_avg']['sharpe_ratio']}, Max Drawdown = {m['fed_avg']['max_drawdown']}%
-  + Local Only: Annual Return = {m['local_only']['annual_return']}%, Sharpe Ratio = {m['local_only']['sharpe_ratio']}, Max Drawdown = {m['local_only']['max_drawdown']}%
-  + S&P 500 Buy & Hold: Annual Return = {m['sp500_bh']['annual_return']}%, Sharpe Ratio = {m['sp500_bh']['sharpe_ratio']}, Max Drawdown = {m['sp500_bh']['max_drawdown']}%
-- Trạng thái các Trader Nodes (Non-IID):
+Dữ liệu thực tế đã huấn luyện của hệ thống Quản lý Danh mục Đầu tư Liên hợp ({STATE['algorithm']} trên S&P 500):
+- Giai đoạn Train: {STATE['train_period']} | Giai đoạn Backtest Out-of-Sample: {STATE['test_period']}
+- Thuật toán: {STATE['algorithm']} | Vòng huấn luyện: Round {STATE['current_round']}/{STATE['total_rounds']} | Hệ số Regularization mu = {STATE['mu_regularization']}
+- Tỷ trọng phân bổ tài sản: {alloc_str}
+- Chỉ số hiệu suất Out-of-Sample:
+  + Centralized: Annual Return = {m.get('centralized', {}).get('annual_return', 0)}%, Sharpe = {m.get('centralized', {}).get('sharpe_ratio', 0)}, Max Drawdown = {m.get('centralized', {}).get('max_drawdown', 0)}%
+  + Fed+: Annual Return = {m['fed_plus']['annual_return']}%, Sharpe = {m['fed_plus']['sharpe_ratio']}, Max Drawdown = {m['fed_plus']['max_drawdown']}%
+  + FedAvg: Annual Return = {m['fed_avg']['annual_return']}%, Sharpe = {m['fed_avg']['sharpe_ratio']}, Max Drawdown = {m['fed_avg']['max_drawdown']}%
+  + Local Only: Annual Return = {m['local_only']['annual_return']}%, Sharpe = {m['local_only']['sharpe_ratio']}, Max Drawdown = {m['local_only']['max_drawdown']}%
+  + S&P 500 Buy & Hold: Annual Return = {m['sp500_bh']['annual_return']}%, Sharpe = {m['sp500_bh']['sharpe_ratio']}, Max Drawdown = {m['sp500_bh']['max_drawdown']}%
+- Các Trader Nodes:
 {nodes_str}
 """.strip()
 
 
 def fallback_advisor(user_message: str) -> str:
-    msg = user_message.lower()
-    alloc = STATE["allocation"]
-    m = STATE["metrics"]
-
-    if any(k in msg for k in ["xin chào", "chào", "hello", "hi", "hey"]):
+    if not STATE["has_real_data"]:
         return (
-            "Chào bạn! Mình là Trợ lý AI của hệ thống Quản lý Danh mục Đầu tư Liên hợp (Fed+ S&P 500). "
-            "Bạn có thể hỏi mình bất kỳ điều gì về chứng khoán S&P 500, cách chia vốn, thuật toán Fed+ hoặc rủi ro danh mục nhé!"
+            "Hệ thống hiện đã được làm sạch toàn bộ dữ liệu giả định. "
+            "Hãy đăng nhập quyền Admin để tải lên file CSV dữ liệu S&P 500 thật của nhóm (hoặc file JSON kết quả huấn luyện) nhé!"
         )
-
-    if any(k in msg for k in ["chia", "vốn", "10000", "10.000", "phân bổ", "mua"]):
-        lines = [f"- {ticker}: {pct}% (~${pct * 100:,.0f} nếu vốn $10,000)" for ticker, pct in alloc.items()]
-        return (
-            f"Dựa trên tỷ trọng tối ưu mới nhất từ mô hình {STATE['algorithm']}, khuyến nghị phân bổ danh mục như sau:\n\n"
-            + "\n".join(lines)
-        )
-
-    if any(k in msg for k in ["so sánh", "fedavg", "hơn", "tại sao"]):
-        return (
-            f"Fed+ đang vượt trội hơn FedAvg trên cả 3 chỉ số:\n"
-            f"- Annual Return: {m['fed_plus']['annual_return']}% vs {m['fed_avg']['annual_return']}%\n"
-            f"- Sharpe Ratio: {m['fed_plus']['sharpe_ratio']} vs {m['fed_avg']['sharpe_ratio']}\n"
-            f"- Max Drawdown: {m['fed_plus']['max_drawdown']}% vs {m['fed_avg']['max_drawdown']}%\n\n"
-            "Nguyên nhân là Fed+ bổ sung thành phần phạt Proximal Regularization giúp tránh hiện tượng Client Drift trên dữ liệu tài chính Non-IID."
-        )
-
-    return (
-        "Mình là Trợ lý Tư vấn Danh mục Fed+. Bạn có thể hỏi mình về cách chia vốn, "
-        "so sánh Fed+ vs FedAvg vs S&P 500, hoặc đánh giá rủi ro và trạng thái các Trader Nodes."
-    )
+    alloc_str = ", ".join(f"{k}: {v}%" for k, v in STATE["allocation"].items())
+    return f"Tỷ trọng tối ưu hiện tại từ dữ liệu thật ({STATE['algorithm']}): {alloc_str}."
 
 
 # --- Auth Endpoints ---
@@ -354,12 +356,16 @@ def auth_me(user: dict = Depends(get_current_user)):
     return {"user": user}
 
 
-# --- System & Dashboard Endpoints ---
 @app.get("/api/health")
 def health_check():
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_ready = bool(api_key and api_key != "your_gemini_api_key_here")
-    return {"status": "ok", "gemini_configured": gemini_ready}
+    return {
+        "status": "ok",
+        "gemini_configured": gemini_ready,
+        "has_real_data": STATE["has_real_data"],
+        "has_csv": STATE["dataset_info"] is not None,
+    }
 
 
 def _get_or_init_portfolio(node_id: str, initial_cash: float = 10000.0) -> dict:
@@ -378,10 +384,15 @@ def get_dashboard(user: dict = Depends(get_current_user)):
     node_obj = next((n for n in STATE["nodes"] if n["id"] == node_id), STATE["nodes"][0])
     pf = _get_or_init_portfolio(node_obj["id"], node_obj["balance"])
     return {
+        "has_real_data": STATE["has_real_data"],
+        "dataset_info": STATE["dataset_info"],
         "algorithm": STATE["algorithm"],
         "current_round": STATE["current_round"],
         "total_rounds": STATE["total_rounds"],
         "mu_regularization": STATE["mu_regularization"],
+        "train_period": STATE["train_period"],
+        "test_period": STATE["test_period"],
+        "trained_at": STATE["trained_at"],
         "metrics": STATE["metrics"],
         "allocation": STATE["allocation"],
         "stock_prices": STATE["stock_prices"],
@@ -391,28 +402,114 @@ def get_dashboard(user: dict = Depends(get_current_user)):
     }
 
 
-@app.get("/api/cluster/status")
-def get_cluster_status():
+# --- Real Data Ingestion & Training Endpoints (Admin) ---
+@app.post("/api/admin/upload-csv")
+def upload_real_csv(req: CsvUploadRequest, _admin: dict = Depends(require_admin)):
+    os.makedirs(os.path.dirname(DATA_CSV_PATH), exist_ok=True)
+    with open(DATA_CSV_PATH, "w", encoding="utf-8") as f:
+        f.write(req.content.strip() + "\n")
+    try:
+        from rl.data_loader import load_real_dataset
+
+        df, tickers, bench = load_real_dataset(DATA_CSV_PATH)
+    except Exception as exc:
+        if os.path.exists(DATA_CSV_PATH):
+            os.remove(DATA_CSV_PATH)
+        _refresh_dataset_info()
+        raise HTTPException(status_code=400, detail=f"File CSV không hợp lệ: {exc}")
+
+    _refresh_dataset_info()
     return {
-        "current_round": STATE["current_round"],
-        "total_rounds": STATE["total_rounds"],
-        "nodes": STATE["nodes"],
+        "message": f"Đã nạp file CSV thật ({len(df)} phiên, các mã: {', '.join(tickers)})! Bấm 'Huấn luyện từ CSV' để chạy thuật toán.",
+        "dataset_info": STATE["dataset_info"],
     }
 
 
-# --- Admin Only Endpoints ---
+@app.post("/api/admin/upload-results")
+def upload_trained_results(req: ResultsUploadRequest, _admin: dict = Depends(require_admin)):
+    res = req.results
+    if "metrics" not in res or "equity_curve" not in res:
+        raise HTTPException(status_code=400, detail="File JSON cần có trường 'metrics' và 'equity_curve'.")
+    os.makedirs(os.path.dirname(RESULTS_FILE), exist_ok=True)
+    with open(RESULTS_FILE, "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, indent=2)
+    _apply_results_dict(res)
+    return {"message": "Đã nạp kết quả huấn luyện thật (JSON) vào toàn hệ thống!"}
+
+
+@app.post("/api/admin/train")
+def trigger_full_training(req: TrainTriggerRequest, _admin: dict = Depends(require_admin)):
+    if not os.path.exists(DATA_CSV_PATH):
+        raise HTTPException(
+            status_code=400,
+            detail="Chưa có dữ liệu thật! Hãy tải lên file CSV giá cổ phiếu S&P 500 (hoặc đặt vào backend/data/sp500_prices.csv) trước.",
+        )
+    try:
+        from rl.federated import run_full_benchmark_training
+
+        online_ids = [n["id"] for n in STATE["nodes"] if n["status"] == "Online"] or [STATE["nodes"][0]["id"]]
+        summary = run_full_benchmark_training(
+            federated_rounds=max(1, min(50, req.federated_rounds)),
+            local_epochs=max(1, min(10, req.local_epochs)),
+            mu_proximal=STATE["mu_regularization"],
+            trader_ids=online_ids,
+            csv_path=DATA_CSV_PATH,
+        )
+        _apply_results_dict(summary)
+        return {"message": f"Huấn luyện hoàn tất sau {summary['elapsed_seconds']}s!", "summary": summary}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi khi huấn luyện dữ liệu thật: {exc}")
+
+
+@app.post("/api/admin/reset-data")
+def reset_all_data(_admin: dict = Depends(require_admin)):
+    for p in [DATA_CSV_PATH, RESULTS_FILE, os.path.join(BASE_DIR, "results", "equity_curve.png")]:
+        if os.path.exists(p):
+            os.remove(p)
+    if os.path.exists(MODELS_DIR):
+        for fname in os.listdir(MODELS_DIR):
+            if fname.endswith(".pt"):
+                os.remove(os.path.join(MODELS_DIR, fname))
+
+    fresh = _make_clean_initial_state()
+    STATE.clear()
+    STATE.update(fresh)
+    return {"message": "Đã làm sạch toàn bộ dữ liệu về trạng thái khởi đầu!"}
+
+
 @app.post("/api/federated/start-round")
 def start_federated_round(_admin: dict = Depends(require_admin)):
+    if not os.path.exists(DATA_CSV_PATH):
+        raise HTTPException(
+            status_code=400,
+            detail="Chưa có file dữ liệu S&P 500 thật (CSV). Vui lòng tải file CSV của nhóm lên trước khi chạy Round!",
+        )
+    from rl.federated import run_incremental_round
+
+    online_ids = [n["id"] for n in STATE["nodes"] if n["status"] == "Online"]
+    if not online_ids:
+        raise HTTPException(status_code=400, detail="Không có Trader Node nào đang Online")
+
+    inc = run_incremental_round(
+        algorithm=STATE["algorithm"],
+        mu_proximal=STATE["mu_regularization"],
+        trader_ids=online_ids,
+    )
+    STATE["has_real_data"] = True
     STATE["current_round"] += 1
     STATE["total_rounds"] = max(STATE["total_rounds"], STATE["current_round"])
+    STATE["allocation"] = inc["allocation"]
+    STATE["metrics"]["fed_plus"] = inc["updated_metric"]
+
     for node in STATE["nodes"]:
-        if node["status"] == "Online":
+        if node["id"] in inc["node_losses"]:
             node["round"] = f"{STATE['current_round']}/{STATE['total_rounds']}"
-            node["loss"] = round(max(0.012, node["loss"] - random.uniform(0.001, 0.004)), 4)
-            node["balance"] = round(node["balance"] * (1 + random.uniform(0.002, 0.012)), 2)
+            node["loss"] = inc["node_losses"][node["id"]]
+
     return {
-        "message": f"Hoàn tất {STATE['algorithm']} Round {STATE['current_round']}",
+        "message": f"Hoàn tất {STATE['algorithm']} Round {STATE['current_round']} trên dữ liệu thật",
         "current_round": STATE["current_round"],
+        "allocation": STATE["allocation"],
         "nodes": STATE["nodes"],
     }
 
@@ -446,7 +543,6 @@ def create_node(req: NodeCreateRequest, _admin: dict = Depends(require_admin)):
     elif any(n["id"] == node_id for n in STATE["nodes"]):
         raise HTTPException(status_code=400, detail=f"Node ID '{node_id}' đã tồn tại")
 
-    # Auto-create isolated trader login account for this node
     raw_user = (req.username or "").strip().lower()
     if not raw_user:
         suffix = node_id.replace("trader-node-", "")
@@ -463,8 +559,6 @@ def create_node(req: NodeCreateRequest, _admin: dict = Depends(require_admin)):
         "display_name": f"{raw_user} ({node_id})",
         "node_id": node_id,
     }
-
-    # Create strictly isolated private portfolio & trade history for this trader
     STATE["portfolios"][node_id] = {
         "cash": init_balance,
         "holdings": {t: 0 for t in STATE["stock_prices"]},
@@ -511,6 +605,8 @@ def update_node_data(node_id: str, req: NodeUpdateRequest, _admin: dict = Depend
                 node["sector"] = req.sector.strip()
             if req.balance is not None:
                 node["balance"] = round(max(0.0, req.balance), 2)
+                if node_id in STATE["portfolios"] and not STATE["portfolios"][node_id]["trades"]:
+                    STATE["portfolios"][node_id]["cash"] = node["balance"]
             if req.status is not None:
                 node["status"] = req.status
             if req.loss is not None:
@@ -540,36 +636,32 @@ def _sync_trader_balance(node_id: str):
 
 @app.post("/api/trader/trade")
 def place_trade(req: TradeRequest, user: dict = Depends(get_current_user)):
+    if not STATE["stock_prices"]:
+        raise HTTPException(status_code=400, detail="Chưa nạp bảng giá cổ phiếu thật từ file CSV.")
     node_id = user.get("node_id") or "trader-node-1"
     ticker = req.ticker.upper().strip()
     prices = STATE["stock_prices"]
     if ticker not in prices:
-        raise HTTPException(status_code=400, detail=f"Mã cổ phiếu '{ticker}' không nằm trong danh sách hỗ trợ")
+        raise HTTPException(status_code=400, detail=f"Mã cổ phiếu '{ticker}' không nằm trong dữ liệu đã nạp")
     if req.quantity <= 0:
         raise HTTPException(status_code=400, detail="Số lượng giao dịch phải lớn hơn 0")
 
     price = prices[ticker]
     subtotal = round(req.quantity * price, 2)
-    fee = round(subtotal * 0.001, 2)  # 0.1% transaction cost
+    fee = round(subtotal * 0.001, 2)
     pf = _get_or_init_portfolio(node_id)
 
     if req.side == "BUY":
         total_cost = round(subtotal + fee, 2)
         if pf["cash"] < total_cost:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Không đủ tiền mặt! Cần ${total_cost:,.2f}, hiện có ${pf['cash']:,.2f}",
-            )
+            raise HTTPException(status_code=400, detail=f"Không đủ tiền mặt! Cần ${total_cost:,.2f}, hiện có ${pf['cash']:,.2f}")
         pf["cash"] = round(pf["cash"] - total_cost, 2)
         pf["holdings"][ticker] = round(pf["holdings"].get(ticker, 0) + req.quantity, 4)
         total_record = total_cost
     else:
         current_qty = pf["holdings"].get(ticker, 0)
         if current_qty < req.quantity:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Không đủ cổ phiếu {ticker} để bán! Hiện đang nắm giữ {current_qty} cp",
-            )
+            raise HTTPException(status_code=400, detail=f"Không đủ cổ phiếu {ticker} để bán! Hiện đang giữ {current_qty} cp")
         net_proceeds = round(subtotal - fee, 2)
         pf["holdings"][ticker] = round(current_qty - req.quantity, 4)
         pf["cash"] = round(pf["cash"] + net_proceeds, 2)
@@ -599,6 +691,8 @@ def place_trade(req: TradeRequest, user: dict = Depends(get_current_user)):
 
 @app.post("/api/trader/rebalance")
 def auto_rebalance_fedplus(user: dict = Depends(get_current_user)):
+    if not STATE["stock_prices"] or not STATE["allocation"]:
+        raise HTTPException(status_code=400, detail="Chưa có dữ liệu tỷ trọng tối ưu từ mô hình thật.")
     node_id = user.get("node_id") or "trader-node-1"
     pf = _get_or_init_portfolio(node_id)
     prices = STATE["stock_prices"]
@@ -610,7 +704,7 @@ def auto_rebalance_fedplus(user: dict = Depends(get_current_user)):
     for ticker, price in prices.items():
         pct = alloc.get(ticker, 0)
         target_usd = total_value * (pct / 100.0)
-        qty = int(target_usd // price)
+        qty = int(target_usd // price) if price > 0 else 0
         new_holdings[ticker] = qty
         spent += qty * price
 
@@ -637,22 +731,29 @@ def auto_rebalance_fedplus(user: dict = Depends(get_current_user)):
     }
 
 
-# --- Trader Endpoint ---
 @app.post("/api/trader/local-update")
 def trader_local_update(user: dict = Depends(get_current_user)):
+    if not os.path.exists(DATA_CSV_PATH):
+        raise HTTPException(status_code=400, detail="Chưa có file dữ liệu S&P 500 thật (CSV) trên hệ thống.")
     target_id = user.get("node_id") or "trader-node-1"
+    from rl.federated import run_incremental_round
+
+    inc = run_incremental_round(
+        algorithm=STATE["algorithm"],
+        mu_proximal=STATE["mu_regularization"],
+        trader_ids=[target_id],
+    )
     for node in STATE["nodes"]:
-        if node["id"] == target_id:
-            node["loss"] = round(max(0.012, node["loss"] - random.uniform(0.001, 0.003)), 4)
+        if node["id"] == target_id and target_id in inc["node_losses"]:
+            node["loss"] = inc["node_losses"][target_id]
             return {
-                "message": f"Đã huấn luyện cục bộ PPO và gửi trọng số từ {target_id} lên Server",
+                "message": f"Đã huấn luyện PPO cục bộ trên dữ liệu thật cho {target_id} (Loss: {node['loss']})",
                 "node": node,
                 "nodes": STATE["nodes"],
             }
     raise HTTPException(status_code=404, detail="Không tìm thấy Trader Node")
 
 
-# --- Gemini Advisor Chat Endpoint ---
 @app.post("/api/advisor/chat")
 def advisor_chat(req: ChatRequest):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -671,14 +772,12 @@ def advisor_chat(req: ChatRequest):
     client = genai.Client(api_key=api_key)
     system_instruction = (
         "Bạn là Trợ lý AI thông minh, thân thiện và trò chuyện tự nhiên như một người bạn (giống ChatGPT / Gemini). "
-        "Bạn có thể thoải mái chào hỏi (như 'xin chào', 'bạn là ai'), trả lời mọi câu hỏi tự do "
-        "về đời sống, công nghệ, lập trình, tài chính, chứng khoán hoặc bất kỳ chủ đề gì người dùng muốn chat. "
-        "ĐỒNG THỜI, bạn am hiểu hệ thống Quản lý Danh mục Đầu tư Liên hợp (Federated RL - Fed+ trên S&P 500) của đồ án này. "
-        "Khi người dùng hỏi về phân bổ vốn, tỷ trọng cổ phiếu, số dư các Trader Node, Fed+ vs FedAvg hay rủi ro, "
-        "hãy dùng dữ liệu mới nhất sau để giải đáp chính xác:\n\n"
+        "Bạn có thể thoải mái chào hỏi, trả lời mọi câu hỏi tự do về đời sống, công nghệ, lập trình, tài chính, chứng khoán. "
+        "ĐỒNG THỜI, bạn kết nối trực tiếp với hệ thống Quản lý Danh mục Đầu tư Liên hợp (Federated RL - Fed+ trên S&P 500). "
+        "TUYỆT ĐỐI không tự bịa số liệu giả định nếu hệ thống báo chưa nạp dữ liệu thật:\n\n"
         + build_portfolio_context()
-        + "\n\nQUY TẮC BẮT BUỘC VỀ ĐỊNH DẠNG: Tuyệt đối KHÔNG sử dụng ký hiệu markdown hai dấu sao (**) hoặc gạch dưới (__) "
-        "để in đậm. Chỉ viết văn bản thuần túy, dùng dấu gạch ngang (-) khi liệt kê, câu văn tự nhiên, ngắt dòng dễ đọc."
+        + "\n\nQUY TẮC ĐỊNH DẠNG: Tuyệt đối KHÔNG dùng ký hiệu markdown hai dấu sao (**) hoặc gạch dưới (__). "
+        "Chỉ viết văn bản thuần túy, dùng dấu gạch ngang (-) khi liệt kê."
     )
 
     history_lines = []

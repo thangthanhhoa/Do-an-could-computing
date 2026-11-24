@@ -24,6 +24,11 @@ export const authApi = {
 export const federatedApi = {
   getDashboard: () => api.get('/dashboard'),
   triggerRound: () => api.post('/federated/start-round'),
+  uploadCsv: (filename, content) => api.post('/admin/upload-csv', { filename, content }),
+  uploadResults: (results) => api.post('/admin/upload-results', { results }),
+  runFullTrain: (federated_rounds = 10, local_epochs = 4) =>
+    api.post('/admin/train', { federated_rounds, local_epochs }),
+  resetData: () => api.post('/admin/reset-data'),
   updateConfig: (algorithm, mu_regularization) =>
     api.put('/admin/config', { algorithm, mu_regularization }),
   createNode: (payload) => api.post('/admin/nodes', payload),

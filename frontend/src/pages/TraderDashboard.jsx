@@ -36,9 +36,11 @@ export default function TraderDashboard({ user, data, onRefresh }) {
   const myNode =
     data.nodes.find((n) => n.id === user.node_id) || data.nodes[0];
   const prices = data.stock_prices || {};
+  const tickerList = Object.keys(prices);
+  const activeTicker = tickerList.includes(ticker) ? ticker : tickerList[0] || '';
   const portfolio = data.trader_portfolio || { cash: 0, holdings: {}, trades: [] };
 
-  const currentPrice = prices[ticker] || 0;
+  const currentPrice = activeTicker ? prices[activeTicker] || 0 : 0;
   const estSubtotal = Number(quantity || 0) * currentPrice;
   const estFee = estSubtotal * 0.001;
 
@@ -62,9 +64,10 @@ export default function TraderDashboard({ user, data, onRefresh }) {
 
   const handlePlaceTrade = async (e) => {
     e.preventDefault();
+    if (!activeTicker) return;
     setTrading(true);
     try {
-      const res = await federatedApi.placeTrade(ticker, side, Number(quantity));
+      const res = await federatedApi.placeTrade(activeTicker, side, Number(quantity));
       await onRefresh();
       showToast(res.data.message);
     } catch (err) {
@@ -210,15 +213,20 @@ export default function TraderDashboard({ user, data, onRefresh }) {
             <div>
               <label className="mb-1 block text-xs text-slate-400">Chọn mã cổ phiếu</label>
               <select
-                value={ticker}
+                value={activeTicker}
                 onChange={(e) => setTicker(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                disabled={tickerList.length === 0}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50"
               >
-                {Object.entries(prices).map(([sym, p]) => (
-                  <option key={sym} value={sym}>
-                    {sym} — ${p.toFixed(2)} (Đang giữ: {portfolio.holdings?.[sym] || 0} cp)
-                  </option>
-                ))}
+                {tickerList.length === 0 ? (
+                  <option value="">Chưa nạp bảng giá CSV từ Admin</option>
+                ) : (
+                  Object.entries(prices).map(([sym, p]) => (
+                    <option key={sym} value={sym}>
+                      {sym} — ${p.toFixed(2)} (Đang giữ: {portfolio.holdings?.[sym] || 0} cp)
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -254,7 +262,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
 
             <button
               type="submit"
-              disabled={trading}
+              disabled={trading || !activeTicker}
               className={`w-full rounded-xl py-2.5 text-sm font-semibold text-white transition disabled:opacity-60 ${
                 side === 'BUY'
                   ? 'bg-emerald-600 hover:bg-emerald-500'
@@ -263,9 +271,11 @@ export default function TraderDashboard({ user, data, onRefresh }) {
             >
               {trading
                 ? 'Đang khớp lệnh...'
-                : side === 'BUY'
-                  ? `Xác nhận MUA ${quantity} ${ticker}`
-                  : `Xác nhận BÁN ${quantity} ${ticker}`}
+                : !activeTicker
+                  ? 'Chờ Admin nạp dữ liệu CSV'
+                  : side === 'BUY'
+                    ? `Xác nhận MUA ${quantity} ${activeTicker}`
+                    : `Xác nhận BÁN ${quantity} ${activeTicker}`}
             </button>
           </form>
         </section>
@@ -361,24 +371,30 @@ export default function TraderDashboard({ user, data, onRefresh }) {
             So sánh tài sản khi tham gia liên hợp {data.algorithm} so với tự giao dịch (Local Only) và S&amp;P 500
           </p>
           <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.equity_curve}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} domain={['auto', 'auto']} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: '#334155',
-                    borderRadius: '0.5rem',
-                  }}
-                />
-                <Legend />
-                <Line type="monotone" dataKey="fedPlus" name="Fed+ (Liên hợp)" stroke="#6366f1" strokeWidth={3} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="sp500" name="S&P 500 Buy & Hold" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" />
-                <Line type="monotone" dataKey="localOnly" name="Local Only" stroke="#94a3b8" strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
+            {data.equity_curve && data.equity_curve.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={data.equity_curve}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} />
+                  <YAxis stroke="#94a3b8" fontSize={12} domain={['auto', 'auto']} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: '#334155',
+                      borderRadius: '0.5rem',
+                    }}
+                  />
+                  <Legend />
+                  <Line type="monotone" dataKey="fedPlus" name="Fed+ (Liên hợp)" stroke="#6366f1" strokeWidth={3} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="sp500" name="S&P 500 Buy & Hold" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                  <Line type="monotone" dataKey="localOnly" name="Local Only" stroke="#94a3b8" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
+                Chưa có dữ liệu biểu đồ — Đang chờ Admin nạp dữ liệu thật của nhóm.
+              </div>
+            )}
           </div>
         </section>
 

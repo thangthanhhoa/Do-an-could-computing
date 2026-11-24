@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   Check,
   Cpu,
+  Database,
   Edit3,
+  FileUp,
   Play,
   Plus,
+  RotateCcw,
   Save,
   Server,
   Settings,
@@ -44,7 +47,66 @@ export default function AdminDashboard({ data, onRefresh }) {
     loss: 0.055,
   });
   const [allocForm, setAllocForm] = useState(data.allocation || {});
+  const [fullTraining, setFullTraining] = useState(false);
+  const [trainRounds, setTrainRounds] = useState(10);
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    setAllocForm(data.allocation || {});
+  }, [data.allocation]);
+
+  const handleUploadCsv = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      const res = await federatedApi.uploadCsv(file.name, content);
+      await onRefresh();
+      showToast(res.data.message);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Lỗi khi nạp file CSV');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleUploadJson = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const res = await federatedApi.uploadResults(parsed);
+      await onRefresh();
+      showToast(res.data.message);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'File JSON kết quả không hợp lệ');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleFullTrain = async () => {
+    setFullTraining(true);
+    try {
+      const res = await federatedApi.runFullTrain(Number(trainRounds), 4);
+      await onRefresh();
+      showToast(res.data.message);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Lỗi khi huấn luyện từ CSV');
+    } finally {
+      setFullTraining(false);
+    }
+  };
+
+  const handleResetAll = async () => {
+    try {
+      const res = await federatedApi.resetData();
+      await onRefresh();
+      showToast(res.data.message);
+    } catch (err) {
+      showToast(err?.response?.data?.detail || 'Lỗi khi làm sạch dữ liệu');
+    }
+  };
 
   const showToast = (msg) => {
     setToast(msg);
@@ -163,6 +225,77 @@ export default function AdminDashboard({ data, onRefresh }) {
           {toast}
         </div>
       )}
+
+      {/* Real Data Ingestion & Training Panel */}
+      <section className="rounded-2xl border border-cyan-500/30 bg-slate-900/80 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+              <Database className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-white">
+                Nguồn Dữ liệu Thật của Nhóm (S&amp;P 500 Dataset &amp; Kết quả Huấn luyện)
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {data.dataset_info
+                  ? `Đã nạp CSV: ${data.dataset_info.rows} phiên (${data.dataset_info.start_date} → ${data.dataset_info.end_date}) • Các mã: ${data.dataset_info.tickers.join(', ')}`
+                  : data.has_real_data
+                    ? `Đã nạp file JSON kết quả huấn luyện (${data.test_period || 'Out-of-Sample'})`
+                    : 'Trạng thái sạch (0% dữ liệu giả định) — Hãy nạp file CSV giá S&P 500 hoặc JSON kết quả từ thành viên nhóm'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25">
+              <FileUp className="h-3.5 w-3.5" />
+              Nạp CSV giá S&amp;P 500
+              <input type="file" accept=".csv" onChange={handleUploadCsv} className="hidden" />
+            </label>
+
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 px-3 py-2 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/25">
+              <FileUp className="h-3.5 w-3.5" />
+              Nạp JSON kết quả
+              <input type="file" accept=".json" onChange={handleUploadJson} className="hidden" />
+            </label>
+
+            {data.dataset_info && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="1"
+                  max="50"
+                  value={trainRounds}
+                  onChange={(e) => setTrainRounds(e.target.value)}
+                  title="Số vòng Federated Rounds"
+                  className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2 py-2 text-center font-mono text-xs text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleFullTrain}
+                  disabled={fullTraining}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-60"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {fullTraining ? 'Đang train PyTorch...' : 'Huấn luyện từ CSV'}
+                </button>
+              </div>
+            )}
+
+            {(data.has_real_data || data.dataset_info) && (
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Làm sạch
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* Admin Control Bar */}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-500/30 bg-indigo-950/20 p-5">
@@ -452,32 +585,48 @@ export default function AdminDashboard({ data, onRefresh }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Equity Curve */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 lg:col-span-2">
-          <h2 className="text-base font-semibold text-white">
-            Biểu đồ tăng trưởng tài sản (Equity Curve)
-          </h2>
-          <p className="mb-4 text-xs text-slate-400">
-            So sánh danh mục Fed+ với FedAvg, Local Only và S&amp;P 500 Buy &amp; Hold
-          </p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-white">
+                Biểu đồ tăng trưởng tài sản thực tế (Out-of-Sample Equity Curve)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Dữ liệu thật S&amp;P 500 ({data.test_period || '2024-09 -> 2025-12'}) • Vốn khởi điểm $10,000
+              </p>
+            </div>
+            {data.trained_at && (
+              <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 ring-1 ring-emerald-500/30">
+                PyTorch Trained: {data.trained_at}
+              </span>
+            )}
+          </div>
           <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.equity_curve}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} domain={['auto', 'auto']} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: '#334155',
-                    borderRadius: '0.5rem',
-                  }}
-                />
-                <Legend />
-                <Line type="monotone" dataKey="fedPlus" name="Fed+ (Đề xuất)" stroke="#6366f1" strokeWidth={3} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="fedAvg" name="FedAvg" stroke="#22d3ee" strokeWidth={2} />
-                <Line type="monotone" dataKey="sp500" name="S&P 500 Buy & Hold" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" />
-                <Line type="monotone" dataKey="localOnly" name="Local Only" stroke="#94a3b8" strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
+            {data.equity_curve && data.equity_curve.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={data.equity_curve}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} />
+                  <YAxis stroke="#94a3b8" fontSize={12} domain={['auto', 'auto']} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: '#334155',
+                      borderRadius: '0.5rem',
+                    }}
+                  />
+                  <Legend />
+                  <Line type="monotone" dataKey="centralized" name="Centralized (Tập trung)" stroke="#10b981" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="fedPlus" name="Fed+ (Đề xuất)" stroke="#6366f1" strokeWidth={3} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="fedAvg" name="FedAvg" stroke="#22d3ee" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="localOnly" name="Local Only" stroke="#94a3b8" strokeWidth={1.8} dot={false} />
+                  <Line type="monotone" dataKey="sp500" name="S&P 500 Buy & Hold" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
+                Chưa có dữ liệu biểu đồ — Hãy nạp file CSV giá S&amp;P 500 hoặc JSON kết quả của thành viên nhóm ở thanh trên cùng.
+              </div>
+            )}
           </div>
         </section>
 
@@ -499,40 +648,96 @@ export default function AdminDashboard({ data, onRefresh }) {
             </span>
           </div>
 
-          <div className="space-y-3">
-            {Object.entries(allocForm).map(([ticker, pct]) => (
-              <div key={ticker} className="flex items-center justify-between gap-3">
-                <span className="w-14 font-mono text-xs font-semibold text-slate-200">{ticker}</span>
-                <input
-                  type="range"
-                  min="0"
-                  max="50"
-                  value={pct}
-                  onChange={(e) => setAllocForm({ ...allocForm, [ticker]: Number(e.target.value) })}
-                  className="flex-1 accent-indigo-500"
-                />
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={pct}
-                  onChange={(e) => setAllocForm({ ...allocForm, [ticker]: Number(e.target.value) })}
-                  className="w-14 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-right font-mono text-xs text-white"
-                />
+          {Object.keys(allocForm).length > 0 ? (
+            <>
+              <div className="space-y-3">
+                {Object.entries(allocForm).map(([ticker, pct]) => (
+                  <div key={ticker} className="flex items-center justify-between gap-3">
+                    <span className="w-14 font-mono text-xs font-semibold text-slate-200">{ticker}</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={pct}
+                      onChange={(e) => setAllocForm({ ...allocForm, [ticker]: Number(e.target.value) })}
+                      className="flex-1 accent-indigo-500"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={pct}
+                      onChange={(e) => setAllocForm({ ...allocForm, [ticker]: Number(e.target.value) })}
+                      className="w-14 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-right font-mono text-xs text-white"
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          <button
-            type="button"
-            onClick={handleSaveAllocation}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
-          >
-            <Save className="h-4 w-4" />
-            Lưu tỷ trọng mới
-          </button>
+              <button
+                type="button"
+                onClick={handleSaveAllocation}
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+              >
+                <Save className="h-4 w-4" />
+                Lưu tỷ trọng mới
+              </button>
+            </>
+          ) : (
+            <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-800 p-4 text-center text-xs text-slate-500">
+              Chưa có tỷ trọng phân bổ — Sẽ tự động hiển thị sau khi nạp dữ liệu &amp; huấn luyện.
+            </div>
+          )}
         </section>
       </div>
+
+      {/* Benchmark Comparison Table (Required by Assignment Section 4) */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+        <h2 className="mb-1 text-base font-semibold text-white">
+          Bảng Đối chuẩn Chỉ số Tài chính (Out-of-Sample Test Set: {data.test_period || 'S&P 500'})
+        </h2>
+        <p className="mb-4 text-xs text-slate-400">
+          Kết quả huấn luyện thực tế bằng PyTorch PPO trên dữ liệu lịch sử yfinance (Train: {data.train_period || '2020 -> 2024'})
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
+                <th className="pb-3 pr-4">Phương pháp</th>
+                <th className="pb-3 pr-4">Bảo mật dữ liệu Trader</th>
+                <th className="pb-3 pr-4">Annual Return (CAGR)</th>
+                <th className="pb-3 pr-4">Sharpe Ratio</th>
+                <th className="pb-3">Max Drawdown</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {[
+                { key: 'fed_plus', label: 'Fed+ (Đề xuất — Regularization + Cá nhân hóa)', privacy: 'Có (Bảo mật tuyệt đối)', highlight: true },
+                { key: 'centralized', label: 'Centralized PPO (Học tập trung — Trần lý thuyết)', privacy: 'Không (Phải gom dữ liệu)', highlight: false },
+                { key: 'fed_avg', label: 'FedAvg (Học liên hợp cơ bản)', privacy: 'Có', highlight: false },
+                { key: 'local_only', label: 'Local Only (Traders tự học riêng lẻ)', privacy: 'Có', highlight: false },
+                { key: 'sp500_bh', label: 'S&P 500 Buy & Hold (Benchmark SPY)', privacy: '—', highlight: false },
+              ]
+                .filter((row) => data.metrics?.[row.key])
+                .map((row) => {
+                  const m = data.metrics[row.key];
+                  return (
+                    <tr
+                      key={row.key}
+                      className={row.highlight ? 'bg-indigo-600/10 font-medium' : 'hover:bg-slate-800/30'}
+                    >
+                      <td className="py-3 pr-4 text-white">{row.label}</td>
+                      <td className="py-3 pr-4 text-xs text-slate-300">{row.privacy}</td>
+                      <td className="py-3 pr-4 font-mono text-emerald-400">+{m.annual_return}%</td>
+                      <td className="py-3 pr-4 font-mono text-indigo-300">{m.sharpe_ratio}</td>
+                      <td className="py-3 font-mono text-rose-400">{m.max_drawdown}%</td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   );
 }
