@@ -60,10 +60,10 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-lg font-semibold text-white">
-                Fed+ Portfolio Management (Federated RL)
+                Quản lý danh mục Fed+
               </h1>
               <p className="text-xs text-slate-400">
-                Cloud Computing Dashboard • S&amp;P 500 Asset Allocation
+                Phân bổ tài sản S&amp;P 500
               </p>
             </div>
           </div>
@@ -95,7 +95,7 @@ export default function App() {
       {/* Role-based Dashboard */}
       {!dashboardData || loading ? (
         <div className="flex h-64 items-center justify-center text-sm text-slate-400">
-          Đang tải dữ liệu hệ thống từ Backend...
+          Đang tải dữ liệu...
         </div>
       ) : user.role === 'admin' ? (
         <AdminDashboard data={dashboardData} onRefresh={fetchDashboard} />

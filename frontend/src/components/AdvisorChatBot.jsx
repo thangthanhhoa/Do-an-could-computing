@@ -10,9 +10,9 @@ import {
 import { federatedApi } from '../services/api';
 
 const QUICK_PROMPTS = [
-  'Chia vốn 10.000 USD theo Fed+ thế nào?',
-  'Tại sao Fed+ hiệu quả hơn FedAvg?',
-  'Đánh giá rủi ro Max Drawdown hiện tại',
+  'Gợi ý chia vốn 10.000 USD',
+  'So sánh Fed+ và FedAvg',
+  'Đánh giá rủi ro hiện tại',
 ];
 
 export default function AdvisorChatBot() {
@@ -23,8 +23,7 @@ export default function AdvisorChatBot() {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content:
-        'Xin chào bạn! Mình là Trợ lý AI tư vấn danh mục đầu tư Fed+ S&P 500. Bạn có thể trò chuyện tự do hoặc hỏi mình về cách chia vốn, so sánh Fed+ vs FedAvg hay đánh giá rủi ro nhé!',
+      content: 'Xin chào! Bạn cần tư vấn gì về danh mục đầu tư?',
     },
   ]);
 
@@ -91,8 +90,7 @@ export default function AdvisorChatBot() {
             <BrainCircuit className="h-5 w-5 text-cyan-300 transition-transform duration-300 group-hover:rotate-12" />
           </div>
           <div className="flex flex-col text-left">
-            <span className="text-[11px] font-normal text-indigo-200">Trợ lý AI Gemini</span>
-            <span className="text-xs font-semibold tracking-wide">Tư vấn Danh mục</span>
+            <span className="text-xs font-semibold tracking-wide">Trợ lý AI</span>
           </div>
         </button>
       ) : (
@@ -106,17 +104,14 @@ export default function AdvisorChatBot() {
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm font-semibold text-white">Gemini Advisor</h3>
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-500/20 px-1.5 py-0.2 text-[10px] font-medium text-indigo-300 ring-1 ring-indigo-500/40">
-                    <Sparkles className="h-2.5 w-2.5" /> AI
-                  </span>
+                  <h3 className="text-sm font-semibold text-white">Trợ lý AI</h3>
                 </div>
                 <span className="text-[11px] text-emerald-400">
                   {mode === 'gemini'
-                    ? 'Đang kết nối Gemini 3.5'
+                    ? 'Trực tuyến'
                     : mode === 'fallback'
-                      ? 'Chế độ dự phòng nội bộ'
-                      : 'Chưa bật Backend (cổng 8000)'}
+                      ? 'Chế độ dự phòng'
+                      : 'Ngoại tuyến'}
                 </span>
               </div>
             </div>
@@ -164,7 +159,7 @@ export default function AdvisorChatBot() {
                 <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-600/30 text-indigo-400">
                   <BrainCircuit className="h-3.5 w-3.5 animate-pulse" />
                 </div>
-                <span>Gemini đang suy nghĩ câu trả lời...</span>
+                <span>Đang trả lời...</span>
               </div>
             )}
             <div ref={bottomRef} />
@@ -194,7 +189,7 @@ export default function AdvisorChatBot() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Hỏi bất kỳ điều gì (vd: Xin chào, chia vốn...)"
+              placeholder="Nhập câu hỏi..."
               className="min-w-0 flex-1 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
             />
             <button

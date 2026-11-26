@@ -235,14 +235,14 @@ export default function AdminDashboard({ data, onRefresh }) {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white">
-                Nguồn Dữ liệu Thật của Nhóm (S&amp;P 500 Dataset &amp; Kết quả Huấn luyện)
+                Nguồn dữ liệu
               </h2>
               <p className="mt-0.5 text-xs text-slate-400">
                 {data.dataset_info
-                  ? `Đã nạp CSV: ${data.dataset_info.rows} phiên (${data.dataset_info.start_date} → ${data.dataset_info.end_date}) • Các mã: ${data.dataset_info.tickers.join(', ')}`
+                  ? `${data.dataset_info.rows} phiên (${data.dataset_info.start_date} – ${data.dataset_info.end_date}) • ${data.dataset_info.tickers.join(', ')}`
                   : data.has_real_data
-                    ? `Đã nạp file JSON kết quả huấn luyện (${data.test_period || 'Out-of-Sample'})`
-                    : 'Trạng thái sạch (0% dữ liệu giả định) — Hãy nạp file CSV giá S&P 500 hoặc JSON kết quả từ thành viên nhóm'}
+                    ? `Đã nạp kết quả huấn luyện`
+                    : 'Chưa có dữ liệu'}
               </p>
             </div>
           </div>
@@ -250,13 +250,13 @@ export default function AdminDashboard({ data, onRefresh }) {
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25">
               <FileUp className="h-3.5 w-3.5" />
-              Nạp CSV giá S&amp;P 500
+              Nạp CSV
               <input type="file" accept=".csv" onChange={handleUploadCsv} className="hidden" />
             </label>
 
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 px-3 py-2 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/25">
               <FileUp className="h-3.5 w-3.5" />
-              Nạp JSON kết quả
+              Nạp JSON
               <input type="file" accept=".json" onChange={handleUploadJson} className="hidden" />
             </label>
 
@@ -268,7 +268,7 @@ export default function AdminDashboard({ data, onRefresh }) {
                   max="50"
                   value={trainRounds}
                   onChange={(e) => setTrainRounds(e.target.value)}
-                  title="Số vòng Federated Rounds"
+                  title="Số vòng huấn luyện"
                   className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2 py-2 text-center font-mono text-xs text-white"
                 />
                 <button
@@ -278,7 +278,7 @@ export default function AdminDashboard({ data, onRefresh }) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-60"
                 >
                   <Play className="h-3.5 w-3.5" />
-                  {fullTraining ? 'Đang train PyTorch...' : 'Huấn luyện từ CSV'}
+                  {fullTraining ? 'Đang huấn luyện...' : 'Huấn luyện'}
                 </button>
               </div>
             )}
@@ -290,7 +290,7 @@ export default function AdminDashboard({ data, onRefresh }) {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Làm sạch
+                Xóa dữ liệu
               </button>
             )}
           </div>
@@ -302,7 +302,7 @@ export default function AdminDashboard({ data, onRefresh }) {
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-indigo-300">
             <Settings className="h-4 w-4" />
-            Điều khiển Server (Admin):
+            Cấu hình
           </div>
 
           <select
@@ -310,12 +310,12 @@ export default function AdminDashboard({ data, onRefresh }) {
             onChange={(e) => setAlgorithm(e.target.value)}
             className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
           >
-            <option value="Fed+">Thuật toán: Fed+ (Cá nhân hóa)</option>
-            <option value="FedAvg">Thuật toán: FedAvg (Cơ bản)</option>
+            <option value="Fed+">Fed+</option>
+            <option value="FedAvg">FedAvg</option>
           </select>
 
           <label className="flex items-center gap-2 text-xs text-slate-300">
-            <span>Hệ số phạt μ:</span>
+            <span>Hệ số μ</span>
             <input
               type="number"
               step="0.01"
@@ -333,7 +333,7 @@ export default function AdminDashboard({ data, onRefresh }) {
             className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/50 bg-indigo-600/20 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-600/40"
           >
             <Save className="h-3.5 w-3.5" />
-            Lưu cấu hình
+            Lưu
           </button>
         </div>
 
@@ -344,34 +344,34 @@ export default function AdminDashboard({ data, onRefresh }) {
           className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
         >
           <Play className="h-4 w-4" />
-          {isTraining ? 'Đang chạy Round...' : `Chạy ${data.algorithm} Round (${data.current_round})`}
+          {isTraining ? 'Đang chạy...' : `Chạy vòng ${data.current_round}`}
         </button>
       </section>
 
       {/* KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title={`Annual Return (${data.algorithm})`}
+          title="Lợi nhuận năm"
           value={`+${data.metrics.fed_plus.annual_return}%`}
-          subtext={`+${(data.metrics.fed_plus.annual_return - data.metrics.sp500_bh.annual_return).toFixed(1)}% so với S&P 500`}
+          subtext={`S&P 500: +${data.metrics.sp500_bh.annual_return}%`}
           icon={<TrendingUp className="h-5 w-5 text-emerald-400" />}
         />
         <KpiCard
-          title="Sharpe Ratio"
+          title="Chỉ số Sharpe"
           value={data.metrics.fed_plus.sharpe_ratio}
-          subtext={`FedAvg: ${data.metrics.fed_avg.sharpe_ratio} | Local: ${data.metrics.local_only.sharpe_ratio}`}
+          subtext={`FedAvg: ${data.metrics.fed_avg.sharpe_ratio}`}
           icon={<Activity className="h-5 w-5 text-indigo-400" />}
         />
         <KpiCard
-          title="Max Drawdown"
+          title="Sụt giảm tối đa"
           value={`${data.metrics.fed_plus.max_drawdown}%`}
           subtext={`S&P 500: ${data.metrics.sp500_bh.max_drawdown}%`}
           icon={<ShieldCheck className="h-5 w-5 text-cyan-400" />}
         />
         <KpiCard
-          title="Active Trader Nodes"
-          value={`${onlineCount}/${data.nodes.length} Online`}
-          subtext={`Round hiện tại: ${data.current_round}/${data.total_rounds}`}
+          title="Nút hoạt động"
+          value={`${onlineCount}/${data.nodes.length}`}
+          subtext={`Vòng ${data.current_round}/${data.total_rounds}`}
           icon={<Server className="h-5 w-5 text-amber-400" />}
         />
       </section>
@@ -381,14 +381,9 @@ export default function AdminDashboard({ data, onRefresh }) {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Cpu className="h-5 w-5 text-indigo-400" />
-            <div>
-              <h2 className="text-base font-semibold text-white">
-                Quản lý &amp; Cập nhật Dữ liệu Trader Nodes (Admin)
-              </h2>
-              <p className="text-xs text-slate-400">
-                Thêm mới, chỉnh sửa nhóm ngành, số dư, trạng thái Online/Offline hoặc PPO Loss của từng Trader
-              </p>
-            </div>
+            <h2 className="text-base font-semibold text-white">
+              Danh sách nút
+            </h2>
           </div>
 
           <button
@@ -397,7 +392,7 @@ export default function AdminDashboard({ data, onRefresh }) {
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
           >
             <Plus className="h-4 w-4" />
-            {showAddForm ? 'Đóng form' : 'Thêm Trader Node'}
+            {showAddForm ? 'Đóng' : 'Thêm nút'}
           </button>
         </div>
 
@@ -410,14 +405,14 @@ export default function AdminDashboard({ data, onRefresh }) {
               type="text"
               value={newNodeForm.username}
               onChange={(e) => setNewNodeForm({ ...newNodeForm, username: e.target.value })}
-              placeholder="Tài khoản (vd: trader4a)"
+              placeholder="Tài khoản"
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
             />
             <input
               type="text"
               value={newNodeForm.password}
               onChange={(e) => setNewNodeForm({ ...newNodeForm, password: e.target.value })}
-              placeholder="Mật khẩu (vd: 123456)"
+              placeholder="Mật khẩu"
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
             />
             <input
@@ -425,7 +420,7 @@ export default function AdminDashboard({ data, onRefresh }) {
               required
               value={newNodeForm.sector}
               onChange={(e) => setNewNodeForm({ ...newNodeForm, sector: e.target.value })}
-              placeholder="Nhóm ngành (vd: Consumer: AMZN, WMT)"
+              placeholder="Nhóm ngành"
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none lg:col-span-2"
             />
             <input
@@ -434,7 +429,7 @@ export default function AdminDashboard({ data, onRefresh }) {
               required
               value={newNodeForm.balance}
               onChange={(e) => setNewNodeForm({ ...newNodeForm, balance: e.target.value })}
-              placeholder="Số dư USD"
+              placeholder="Số dư"
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
             />
             <select
@@ -442,14 +437,14 @@ export default function AdminDashboard({ data, onRefresh }) {
               onChange={(e) => setNewNodeForm({ ...newNodeForm, status: e.target.value })}
               className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
             >
-              <option value="Online">Online</option>
-              <option value="Offline">Offline</option>
+              <option value="Online">Hoạt động</option>
+              <option value="Offline">Ngoại tuyến</option>
             </select>
             <button
               type="submit"
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
             >
-              <Check className="h-4 w-4" /> Tạo Trader
+              <Check className="h-4 w-4" /> Tạo
             </button>
           </form>
         )}
@@ -458,11 +453,11 @@ export default function AdminDashboard({ data, onRefresh }) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                <th className="pb-3 pr-4">Node ID / Tài khoản</th>
-                <th className="pb-3 pr-4">Phân vùng dữ liệu (Non-IID)</th>
-                <th className="pb-3 pr-4">Số dư (USD)</th>
+                <th className="pb-3 pr-4">Tài khoản</th>
+                <th className="pb-3 pr-4">Nhóm ngành</th>
+                <th className="pb-3 pr-4">Số dư</th>
                 <th className="pb-3 pr-4">Trạng thái</th>
-                <th className="pb-3 pr-4">Local Loss</th>
+                <th className="pb-3 pr-4">Độ lệch</th>
                 <th className="pb-3 text-right">Thao tác</th>
               </tr>
             </thead>
@@ -473,7 +468,7 @@ export default function AdminDashboard({ data, onRefresh }) {
                   <tr key={node.id} className="hover:bg-slate-800/30">
                     <td className="py-3 pr-4">
                       <div className="font-mono text-indigo-300">{node.id}</div>
-                      <div className="text-[11px] text-slate-400">User: {node.owner}</div>
+                      <div className="text-[11px] text-slate-400">{node.owner}</div>
                     </td>
                     <td className="py-3 pr-4">
                       {isEditing ? (
@@ -506,8 +501,8 @@ export default function AdminDashboard({ data, onRefresh }) {
                           onChange={(e) => setNodeForm({ ...nodeForm, status: e.target.value })}
                           className="rounded-lg border border-slate-600 bg-slate-950 px-2 py-1 text-xs text-white"
                         >
-                          <option value="Online">Online</option>
-                          <option value="Offline">Offline</option>
+                          <option value="Online">Hoạt động</option>
+                          <option value="Offline">Ngoại tuyến</option>
                         </select>
                       ) : (
                         <span
@@ -517,7 +512,7 @@ export default function AdminDashboard({ data, onRefresh }) {
                               : 'bg-rose-500/10 text-rose-400'
                           }`}
                         >
-                          {node.status}
+                          {node.status === 'Online' ? 'Hoạt động' : 'Ngoại tuyến'}
                         </span>
                       )}
                     </td>
@@ -588,15 +583,15 @@ export default function AdminDashboard({ data, onRefresh }) {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-white">
-                Biểu đồ tăng trưởng tài sản thực tế (Out-of-Sample Equity Curve)
+                Tăng trưởng tài sản
               </h2>
               <p className="text-xs text-slate-400">
-                Dữ liệu thật S&amp;P 500 ({data.test_period || '2024-09 -> 2025-12'}) • Vốn khởi điểm $10,000
+                {data.test_period || 'S&P 500'} • Vốn khởi điểm $10,000
               </p>
             </div>
             {data.trained_at && (
               <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 ring-1 ring-emerald-500/30">
-                PyTorch Trained: {data.trained_at}
+                Cập nhật: {data.trained_at}
               </span>
             )}
           </div>
@@ -615,16 +610,16 @@ export default function AdminDashboard({ data, onRefresh }) {
                     }}
                   />
                   <Legend />
-                  <Line type="monotone" dataKey="centralized" name="Centralized (Tập trung)" stroke="#10b981" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="fedPlus" name="Fed+ (Đề xuất)" stroke="#6366f1" strokeWidth={3} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="centralized" name="Tập trung" stroke="#10b981" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="fedPlus" name="Fed+" stroke="#6366f1" strokeWidth={3} dot={{ r: 3 }} />
                   <Line type="monotone" dataKey="fedAvg" name="FedAvg" stroke="#22d3ee" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="localOnly" name="Local Only" stroke="#94a3b8" strokeWidth={1.8} dot={false} />
-                  <Line type="monotone" dataKey="sp500" name="S&P 500 Buy & Hold" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                  <Line type="monotone" dataKey="localOnly" name="Cục bộ" stroke="#94a3b8" strokeWidth={1.8} dot={false} />
+                  <Line type="monotone" dataKey="sp500" name="S&P 500" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
               <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
-                Chưa có dữ liệu biểu đồ — Hãy nạp file CSV giá S&amp;P 500 hoặc JSON kết quả của thành viên nhóm ở thanh trên cùng.
+                Chưa có dữ liệu biểu đồ
               </div>
             )}
           </div>
@@ -636,7 +631,7 @@ export default function AdminDashboard({ data, onRefresh }) {
             <div className="flex items-center gap-2">
               <Sliders className="h-4 w-4 text-indigo-400" />
               <h2 className="text-base font-semibold text-white">
-                Tỷ trọng Danh mục (%)
+                Phân bổ vốn
               </h2>
             </div>
             <span
@@ -680,43 +675,40 @@ export default function AdminDashboard({ data, onRefresh }) {
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
               >
                 <Save className="h-4 w-4" />
-                Lưu tỷ trọng mới
+                Lưu tỷ trọng
               </button>
             </>
           ) : (
             <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-800 p-4 text-center text-xs text-slate-500">
-              Chưa có tỷ trọng phân bổ — Sẽ tự động hiển thị sau khi nạp dữ liệu &amp; huấn luyện.
+              Chưa có dữ liệu phân bổ
             </div>
           )}
         </section>
       </div>
 
-      {/* Benchmark Comparison Table (Required by Assignment Section 4) */}
+      {/* Benchmark Comparison Table */}
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
-        <h2 className="mb-1 text-base font-semibold text-white">
-          Bảng Đối chuẩn Chỉ số Tài chính (Out-of-Sample Test Set: {data.test_period || 'S&P 500'})
+        <h2 className="mb-4 text-base font-semibold text-white">
+          So sánh hiệu suất
         </h2>
-        <p className="mb-4 text-xs text-slate-400">
-          Kết quả huấn luyện thực tế bằng PyTorch PPO trên dữ liệu lịch sử yfinance (Train: {data.train_period || '2020 -> 2024'})
-        </p>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
                 <th className="pb-3 pr-4">Phương pháp</th>
-                <th className="pb-3 pr-4">Bảo mật dữ liệu Trader</th>
-                <th className="pb-3 pr-4">Annual Return (CAGR)</th>
-                <th className="pb-3 pr-4">Sharpe Ratio</th>
-                <th className="pb-3">Max Drawdown</th>
+                <th className="pb-3 pr-4">Bảo mật</th>
+                <th className="pb-3 pr-4">Lợi nhuận năm</th>
+                <th className="pb-3 pr-4">Sharpe</th>
+                <th className="pb-3">Sụt giảm tối đa</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
               {[
-                { key: 'fed_plus', label: 'Fed+ (Đề xuất — Regularization + Cá nhân hóa)', privacy: 'Có (Bảo mật tuyệt đối)', highlight: true },
-                { key: 'centralized', label: 'Centralized PPO (Học tập trung — Trần lý thuyết)', privacy: 'Không (Phải gom dữ liệu)', highlight: false },
-                { key: 'fed_avg', label: 'FedAvg (Học liên hợp cơ bản)', privacy: 'Có', highlight: false },
-                { key: 'local_only', label: 'Local Only (Traders tự học riêng lẻ)', privacy: 'Có', highlight: false },
-                { key: 'sp500_bh', label: 'S&P 500 Buy & Hold (Benchmark SPY)', privacy: '—', highlight: false },
+                { key: 'fed_plus', label: 'Fed+', privacy: 'Có', highlight: true },
+                { key: 'centralized', label: 'Tập trung', privacy: 'Không', highlight: false },
+                { key: 'fed_avg', label: 'FedAvg', privacy: 'Có', highlight: false },
+                { key: 'local_only', label: 'Cục bộ', privacy: 'Có', highlight: false },
+                { key: 'sp500_bh', label: 'S&P 500', privacy: '—', highlight: false },
               ]
                 .filter((row) => data.metrics?.[row.key])
                 .map((row) => {

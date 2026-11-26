@@ -108,15 +108,15 @@ export default function TraderDashboard({ user, data, onRefresh }) {
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-5">
         <div>
           <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-            Quyền Trader • Dữ liệu giao dịch &amp; Sổ lệnh được bảo mật cục bộ
+            Bảo mật cục bộ
           </span>
           <h2 className="mt-2 text-lg font-bold text-white">
             {myNode.id} — {myNode.sector}
           </h2>
           <p className="text-xs text-slate-400">
-            Thuật toán toàn cầu: <strong className="text-indigo-300">{data.algorithm}</strong> (μ = {data.mu_regularization}) • Trạng thái Node:{' '}
+            Thuật toán: <strong className="text-indigo-300">{data.algorithm}</strong> •{' '}
             <span className={myNode.status === 'Online' ? 'text-emerald-400' : 'text-rose-400'}>
-              {myNode.status}
+              {myNode.status === 'Online' ? 'Hoạt động' : 'Ngoại tuyến'}
             </span>
           </p>
         </div>
@@ -129,7 +129,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
             className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/50 bg-indigo-600/20 px-4 py-2.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-600/40 disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 ${rebalancing ? 'animate-spin' : ''}`} />
-            {rebalancing ? 'Đang cân bằng...' : `Tự động chia vốn theo ${data.algorithm}`}
+            {rebalancing ? 'Đang cân bằng...' : 'Tự động cân bằng'}
           </button>
 
           <button
@@ -139,7 +139,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-60"
           >
             <Play className="h-4 w-4" />
-            {updating ? 'Đang huấn luyện PPO...' : 'Huấn luyện cục bộ (Local PPO)'}
+            {updating ? 'Đang huấn luyện...' : 'Huấn luyện cục bộ'}
           </button>
         </div>
       </section>
@@ -147,27 +147,27 @@ export default function TraderDashboard({ user, data, onRefresh }) {
       {/* KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Tổng tài sản (Equity)"
+          title="Tổng tài sản"
           value={`$${Number(myNode.balance).toLocaleString()}`}
-          subtext={`Tiền mặt khả dụng: $${Number(portfolio.cash).toLocaleString()}`}
+          subtext={`Tiền mặt: $${Number(portfolio.cash).toLocaleString()}`}
           icon={<Wallet className="h-5 w-5 text-emerald-400" />}
         />
         <KpiCard
-          title={`Annual Return (${data.algorithm})`}
+          title="Lợi nhuận năm"
           value={`+${data.metrics.fed_plus.annual_return}%`}
-          subtext={`Local Only: +${data.metrics.local_only.annual_return}%`}
+          subtext={`Cục bộ: +${data.metrics.local_only.annual_return}%`}
           icon={<TrendingUp className="h-5 w-5 text-indigo-400" />}
         />
         <KpiCard
-          title="Sharpe Ratio"
+          title="Chỉ số Sharpe"
           value={data.metrics.fed_plus.sharpe_ratio}
-          subtext={`Local PPO Loss hiện tại: ${myNode.loss}`}
+          subtext={`Độ lệch: ${myNode.loss}`}
           icon={<Activity className="h-5 w-5 text-cyan-400" />}
         />
         <KpiCard
-          title="Max Drawdown"
+          title="Sụt giảm tối đa"
           value={`${data.metrics.fed_plus.max_drawdown}%`}
-          subtext="Rủi ro được kiểm soát tốt"
+          subtext={`Vòng ${data.current_round}/${data.total_rounds}`}
           icon={<ShieldCheck className="h-5 w-5 text-amber-400" />}
         />
       </section>
@@ -179,7 +179,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
           <div className="mb-4 flex items-center gap-2">
             <ShoppingCart className="h-5 w-5 text-emerald-400" />
             <h2 className="text-base font-semibold text-white">
-              Đặt lệnh Mua / Bán S&amp;P 500
+              Đặt lệnh
             </h2>
           </div>
 
@@ -195,7 +195,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <ArrowUpRight className="h-4 w-4" /> MUA (BUY)
+                <ArrowUpRight className="h-4 w-4" /> MUA
               </button>
               <button
                 type="button"
@@ -206,12 +206,12 @@ export default function TraderDashboard({ user, data, onRefresh }) {
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <ArrowDownRight className="h-4 w-4" /> BÁN (SELL)
+                <ArrowDownRight className="h-4 w-4" /> BÁN
               </button>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Chọn mã cổ phiếu</label>
+              <label className="mb-1 block text-xs text-slate-400">Mã cổ phiếu</label>
               <select
                 value={activeTicker}
                 onChange={(e) => setTicker(e.target.value)}
@@ -219,11 +219,11 @@ export default function TraderDashboard({ user, data, onRefresh }) {
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50"
               >
                 {tickerList.length === 0 ? (
-                  <option value="">Chưa nạp bảng giá CSV từ Admin</option>
+                  <option value="">Chưa có dữ liệu giá</option>
                 ) : (
                   Object.entries(prices).map(([sym, p]) => (
                     <option key={sym} value={sym}>
-                      {sym} — ${p.toFixed(2)} (Đang giữ: {portfolio.holdings?.[sym] || 0} cp)
+                      {sym} — ${p.toFixed(2)} (Giữ: {portfolio.holdings?.[sym] || 0})
                     </option>
                   ))
                 )}
@@ -231,7 +231,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Số lượng cổ phiếu</label>
+              <label className="mb-1 block text-xs text-slate-400">Số lượng</label>
               <input
                 type="number"
                 min="1"
@@ -245,15 +245,15 @@ export default function TraderDashboard({ user, data, onRefresh }) {
 
             <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
               <div className="flex justify-between text-slate-400">
-                <span>Giá khớp lệnh:</span>
+                <span>Giá khớp</span>
                 <span className="font-mono text-white">${currentPrice.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-400">
-                <span>Phí giao dịch (0.1%):</span>
+                <span>Phí (0.1%)</span>
                 <span className="font-mono text-amber-300">${estFee.toFixed(2)}</span>
               </div>
               <div className="flex justify-between border-t border-slate-800 pt-1.5 font-semibold text-white">
-                <span>{side === 'BUY' ? 'Tổng thanh toán:' : 'Thực nhận:'}</span>
+                <span>{side === 'BUY' ? 'Tổng tiền' : 'Thực nhận'}</span>
                 <span className="font-mono text-emerald-400">
                   ${(side === 'BUY' ? estSubtotal + estFee : Math.max(0, estSubtotal - estFee)).toFixed(2)}
                 </span>
@@ -270,12 +270,12 @@ export default function TraderDashboard({ user, data, onRefresh }) {
               }`}
             >
               {trading
-                ? 'Đang khớp lệnh...'
+                ? 'Đang xử lý...'
                 : !activeTicker
-                  ? 'Chờ Admin nạp dữ liệu CSV'
+                  ? 'Chưa có dữ liệu'
                   : side === 'BUY'
-                    ? `Xác nhận MUA ${quantity} ${activeTicker}`
-                    : `Xác nhận BÁN ${quantity} ${activeTicker}`}
+                    ? `Mua ${quantity} ${activeTicker}`
+                    : `Bán ${quantity} ${activeTicker}`}
             </button>
           </form>
         </section>
@@ -286,7 +286,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-indigo-400" />
               <h2 className="text-base font-semibold text-white">
-                Danh mục đang nắm giữ &amp; Sổ lệnh riêng tư
+                Danh mục &amp; Lịch sử lệnh
               </h2>
             </div>
             <span className="font-mono text-xs text-emerald-400">
@@ -342,7 +342,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
                               : 'bg-indigo-500/15 text-indigo-300'
                         }`}
                       >
-                        {t.side}
+                        {t.side === 'BUY' ? 'MUA' : t.side === 'SELL' ? 'BÁN' : 'CÂN BẰNG'}
                       </span>
                     </td>
                     <td className="py-2 pr-3 font-mono font-semibold text-white">{t.ticker}</td>
@@ -364,12 +364,9 @@ export default function TraderDashboard({ user, data, onRefresh }) {
       {/* Equity Curve + Fed+ Target Allocation */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 lg:col-span-2">
-          <h2 className="text-base font-semibold text-white">
-            Hiệu suất tăng trưởng danh mục (Equity Curve)
+          <h2 className="mb-4 text-base font-semibold text-white">
+            Tăng trưởng tài sản
           </h2>
-          <p className="mb-4 text-xs text-slate-400">
-            So sánh tài sản khi tham gia liên hợp {data.algorithm} so với tự giao dịch (Local Only) và S&amp;P 500
-          </p>
           <div className="h-72 w-full">
             {data.equity_curve && data.equity_curve.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -385,14 +382,14 @@ export default function TraderDashboard({ user, data, onRefresh }) {
                     }}
                   />
                   <Legend />
-                  <Line type="monotone" dataKey="fedPlus" name="Fed+ (Liên hợp)" stroke="#6366f1" strokeWidth={3} dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="sp500" name="S&P 500 Buy & Hold" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                  <Line type="monotone" dataKey="localOnly" name="Local Only" stroke="#94a3b8" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="fedPlus" name="Fed+" stroke="#6366f1" strokeWidth={3} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="sp500" name="S&P 500" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                  <Line type="monotone" dataKey="localOnly" name="Cục bộ" stroke="#94a3b8" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
               <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
-                Chưa có dữ liệu biểu đồ — Đang chờ Admin nạp dữ liệu thật của nhóm.
+                Chưa có dữ liệu biểu đồ
               </div>
             )}
           </div>
@@ -402,7 +399,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
           <div className="mb-4 flex items-center gap-2">
             <PieChart className="h-4 w-4 text-emerald-400" />
             <h2 className="text-base font-semibold text-white">
-              Tỷ trọng khuyến nghị ({data.algorithm})
+              Tỷ trọng khuyến nghị
             </h2>
           </div>
 
