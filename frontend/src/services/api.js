@@ -23,11 +23,11 @@ export const authApi = {
 
 export const federatedApi = {
   getDashboard: () => api.get('/dashboard'),
-  triggerRound: () => api.post('/federated/start-round'),
-  uploadCsv: (filename, content) => api.post('/admin/upload-csv', { filename, content }),
+  triggerRound: () => api.post('/federated/start-round', {}, { timeout: 180000 }),
+  uploadCsv: (filename, content) => api.post('/admin/upload-csv', { filename, content }, { timeout: 60000 }),
   uploadResults: (results) => api.post('/admin/upload-results', { results }),
   runFullTrain: (federated_rounds = 10, local_epochs = 4) =>
-    api.post('/admin/train', { federated_rounds, local_epochs }),
+    api.post('/admin/train', { federated_rounds, local_epochs }, { timeout: 300000 }),
   resetData: () => api.post('/admin/reset-data'),
   updateConfig: (algorithm, mu_regularization) =>
     api.put('/admin/config', { algorithm, mu_regularization }),

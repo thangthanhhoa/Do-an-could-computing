@@ -24,13 +24,25 @@ def load_real_dataset(csv_path: str = CACHE_CSV) -> Tuple[pd.DataFrame, List[str
             "Vui lòng tải lên file CSV dữ liệu S&P 500 từ trang Admin hoặc đặt file vào backend/data/sp500_prices.csv."
         )
 
-    df = pd.read_csv(csv_path, index_col=0, parse_dates=True)
-    df = df.apply(pd.to_numeric, errors="coerce").ffill().dropna(how="all")
+    df = pd.read_csv(csv_path, index_col=0)
+    parsed_idx = pd.to_datetime(df.index, errors="coerce")
+    valid_date_mask = ~parsed_idx.isna()
+    if valid_date_mask.sum() >= 30:
+        df = df.loc[valid_date_mask].copy()
+        df.index = parsed_idx[valid_date_mask]
+        df = df[~df.index.duplicated(keep="last")].sort_index()
+    else:
+        # Fallback if CSV has no date column: generate business-day index
+        df = df.reset_index(drop=True)
+        df.index = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=len(df))
+
+    df = df.apply(pd.to_numeric, errors="coerce")
+    df = df.where(df > 0).ffill().bfill()
     df = df.dropna(axis=1, how="all").dropna()
 
     if len(df) < 60 or len(df.columns) < 2:
         raise ValueError(
-            "File CSV cần tối thiểu 60 dòng lịch sử giá và ít nhất 2 cột mã cổ phiếu."
+            "File CSV cần tối thiểu 60 dòng lịch sử giá hợp lệ và ít nhất 2 cột mã cổ phiếu."
         )
 
     benchmark_col = None
@@ -82,11 +94,11 @@ def compute_technical_features(
     n_assets = len(tickers)
 
     feat_tensor = np.zeros((t_len, n_assets, 5), dtype=np.float32)
-    feat_tensor[:, :, 0] = np.clip(log_ret.loc[valid_idx].values * 20.0, -3.0, 3.0)
-    feat_tensor[:, :, 1] = np.clip(rsi_norm.loc[valid_idx].values, -1.0, 1.0)
-    feat_tensor[:, :, 2] = np.clip(macd.loc[valid_idx].values, -3.0, 3.0)
-    feat_tensor[:, :, 3] = np.clip(macd_sig.loc[valid_idx].values, -3.0, 3.0)
-    feat_tensor[:, :, 4] = np.clip(vol20.loc[valid_idx].values, 0.0, 2.0)
+    feat_tensor[:, :, 0] = np.clip(np.nan_to_num(log_ret.loc[valid_idx].values, nan=0.0, posinf=0.0, neginf=0.0) * 20.0, -3.0, 3.0)
+    feat_tensor[:, :, 1] = np.clip(np.nan_to_num(rsi_norm.loc[valid_idx].values, nan=0.0), -1.0, 1.0)
+    feat_tensor[:, :, 2] = np.clip(np.nan_to_num(macd.loc[valid_idx].values, nan=0.0, posinf=0.0, neginf=0.0), -3.0, 3.0)
+    feat_tensor[:, :, 3] = np.clip(np.nan_to_num(macd_sig.loc[valid_idx].values, nan=0.0, posinf=0.0, neginf=0.0), -3.0, 3.0)
+    feat_tensor[:, :, 4] = np.clip(np.nan_to_num(vol20.loc[valid_idx].values, nan=0.0, posinf=0.0, neginf=0.0), 0.0, 2.0)
 
     return feat_tensor, asset_df.loc[valid_idx].values.astype(np.float32), valid_idx
 
@@ -104,7 +116,8 @@ def create_non_iid_splits(
         trader_ids = ["trader-node-1", "trader-node-2", "trader-node-3"]
 
     n_total = len(dates)
-    split_idx = max(30, int(n_total * (1.0 - test_ratio)))
+    min_test = min(15, max(6, n_total // 4))
+    split_idx = min(n_total - min_test, max(20, int(n_total * (1.0 - test_ratio))))
 
     train_feat, test_feat = features[:split_idx], features[split_idx:]
     train_p, test_p = asset_prices[:split_idx], asset_prices[split_idx:]

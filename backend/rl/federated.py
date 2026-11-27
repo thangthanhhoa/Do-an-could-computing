@@ -150,7 +150,11 @@ def run_full_benchmark_training(
     active_trader_ids = list(splits["traders"].keys())
     sample_counts = [len(splits["traders"][tid]["dates"]) for tid in active_trader_ids]
 
-    dummy_env = PortfolioTradingEnv(features[: max(window_size + 5, 25)], asset_prices[: max(window_size + 5, 25)], window_size=window_size)
+    # Clamp window_size safely to the shortest split so short CSVs never crash
+    min_split_len = min(len(splits["test"]["dates"]), min(sample_counts))
+    window_size = max(2, min(window_size, min_split_len - 2))
+
+    dummy_env = PortfolioTradingEnv(features[: max(window_size + 5, 10)], asset_prices[: max(window_size + 5, 10)], window_size=window_size)
     obs_dim, act_dim = dummy_env.obs_dim, dummy_env.action_dim
 
     # 1. Local Only
@@ -251,24 +255,44 @@ def run_full_benchmark_training(
         "sp500_bh": compute_financial_metrics(eq_sp500),
     }
 
+    min_len = min(
+        len(eq_fedplus),
+        len(eq_central),
+        len(eq_fedavg),
+        len(eq_local),
+        len(eq_sp500),
+        len(test_dates),
+    )
     eq_df = pd.DataFrame(
         {
-            "fedPlus": np.round(eq_fedplus, 2),
-            "centralized": np.round(eq_central, 2),
-            "fedAvg": np.round(eq_fedavg, 2),
-            "localOnly": np.round(eq_local, 2),
-            "sp500": np.round(eq_sp500, 2),
+            "fedPlus": np.round(eq_fedplus[:min_len], 2),
+            "centralized": np.round(eq_central[:min_len], 2),
+            "fedAvg": np.round(eq_fedavg[:min_len], 2),
+            "localOnly": np.round(eq_local[:min_len], 2),
+            "sp500": np.round(eq_sp500[:min_len], 2),
         },
-        index=test_dates[: len(eq_fedplus)],
+        index=test_dates[:min_len],
     )
-    monthly_df = eq_df.resample("ME").last().dropna()
+    try:
+        monthly_df = eq_df.resample("ME").last().dropna()
+    except ValueError:
+        monthly_df = eq_df.resample("M").last().dropna()
+
+    # Fallback for very short test periods (< 2 months) so chart still renders smoothly
+    use_daily_label = False
+    if len(monthly_df) < 2:
+        step = max(1, len(eq_df) // 10)
+        monthly_df = eq_df.iloc[::step]
+        use_daily_label = True
+
     equity_curve_points = [
         {"month": "Start", "fedPlus": 10000, "centralized": 10000, "fedAvg": 10000, "localOnly": 10000, "sp500": 10000}
     ]
     for dt, row in monthly_df.iterrows():
+        label_fmt = "%m-%d" if use_daily_label else "%Y-%m"
         equity_curve_points.append(
             {
-                "month": dt.strftime("%Y-%m"),
+                "month": pd.Timestamp(dt).strftime(label_fmt),
                 "fedPlus": round(float(row["fedPlus"]), 2),
                 "centralized": round(float(row["centralized"]), 2),
                 "fedAvg": round(float(row["fedAvg"]), 2),
@@ -347,7 +371,9 @@ def run_incremental_round(
 
     active_trader_ids = list(splits["traders"].keys())
     sample_counts = [len(splits["traders"][tid]["dates"]) for tid in active_trader_ids]
-    dummy_env = PortfolioTradingEnv(features[: max(window_size + 5, 25)], asset_prices[: max(window_size + 5, 25)], window_size=window_size)
+    min_split_len = min(len(splits["test"]["dates"]), min(sample_counts))
+    window_size = max(2, min(window_size, min_split_len - 2))
+    dummy_env = PortfolioTradingEnv(features[: max(window_size + 5, 10)], asset_prices[: max(window_size + 5, 10)], window_size=window_size)
     obs_dim, act_dim = dummy_env.obs_dim, dummy_env.action_dim
 
     global_model = ActorCritic(obs_dim, act_dim)

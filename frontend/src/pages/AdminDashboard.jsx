@@ -49,7 +49,7 @@ export default function AdminDashboard({ data, onRefresh }) {
   const [allocForm, setAllocForm] = useState(data.allocation || {});
   const [fullTraining, setFullTraining] = useState(false);
   const [trainRounds, setTrainRounds] = useState(10);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState({ text: '', type: 'success' });
 
   useEffect(() => {
     setAllocForm(data.allocation || {});
@@ -92,7 +92,7 @@ export default function AdminDashboard({ data, onRefresh }) {
       await onRefresh();
       showToast(res.data.message);
     } catch (err) {
-      showToast(err?.response?.data?.detail || 'Lỗi khi huấn luyện từ CSV');
+      showToast(err?.response?.data?.detail || err?.message || 'Lỗi khi huấn luyện từ CSV', 'error');
     } finally {
       setFullTraining(false);
     }
@@ -108,9 +108,9 @@ export default function AdminDashboard({ data, onRefresh }) {
     }
   };
 
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+  const showToast = (msg, type = 'success') => {
+    setToast({ text: msg, type });
+    setTimeout(() => setToast({ text: '', type: 'success' }), type === 'error' ? 8000 : 4000);
   };
 
   const handleRunRound = async () => {
@@ -220,9 +220,15 @@ export default function AdminDashboard({ data, onRefresh }) {
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
-      {toast && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-300">
-          {toast}
+      {toast.text && (
+        <div
+          className={`rounded-xl border px-4 py-2.5 text-sm ${
+            toast.type === 'error'
+              ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+              : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+          }`}
+        >
+          {toast.text}
         </div>
       )}
 
