@@ -7,6 +7,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from azure.storage.blob import BlobServiceClient
 from azure.data.tables import TableServiceClient
+from azure.core.exceptions import ResourceExistsError
 
 # Tự động nạp file backend/.env dù chạy script từ bất kỳ thư mục nào
 ENV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
@@ -19,8 +20,18 @@ class AzureCloudStorage:
         self.conn_str = conn_str
         self.enabled = bool(conn_str and "AccountName=" in conn_str)
         if self.enabled:
-            self.blob_service = BlobServiceClient.from_connection_string(conn_str)
-            self.table_service = TableServiceClient.from_connection_string(conn_str)
+            try:
+                self.blob_service = BlobServiceClient.from_connection_string(conn_str)
+                self.table_service = TableServiceClient.from_connection_string(conn_str)
+                for name in ("raw-data", "processed-data", "models", "results"):
+                    try:
+                        self.blob_service.create_container(name)
+                    except ResourceExistsError:
+                        pass
+                self.table_service.create_table_if_not_exists("TrainingLogs")
+            except Exception as exc:
+                print(f"[cloud] không kết nối được Azure Storage: {exc}")
+                self.enabled = False
 
     # 1. Lưu DataFrame dưới dạng CSV hoặc Parquet nén Snappy lên Blob Storage
     def upload_dataframe(self, df: pd.DataFrame, container: str, blob_name: str, fmt: str = "parquet") -> dict:
@@ -69,7 +80,7 @@ class AzureCloudStorage:
             "AnnualReturn": float(annual_return),
             "SharpeRatio": float(sharpe),
             "MaxDrawdown": float(max_dd),
-            "Timestamp": datetime.now(timezone.utc).isoformat()
+            "LoggedAt": datetime.now(timezone.utc).isoformat()
         }
         table_client.upsert_entity(entity)
 
@@ -79,5 +90,5 @@ class AzureCloudStorage:
             return []
         table_client = self.table_service.get_table_client("TrainingLogs")
         entities = list(table_client.list_entities())
-        entities.sort(key=lambda x: x.get("Timestamp", ""), reverse=True)
+        entities.sort(key=lambda x: x["RowKey"], reverse=True)
         return [dict(e) for e in entities[:limit]]
