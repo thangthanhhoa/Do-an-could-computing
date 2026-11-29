@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/wh
 
 # Copy backend source, RL modules, and pre-trained artifacts
 COPY main.py .
+COPY cloud_storage.py .
 COPY rl/ ./rl/
 COPY scripts/ ./scripts/
 COPY data/ ./data/

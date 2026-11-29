@@ -6,6 +6,7 @@ import os
 import time
 from typing import Dict, List, Literal, Optional
 
+from cloud_storage import AzureCloudStorage
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +18,8 @@ app = FastAPI(
     title="Fed+ Portfolio RL API & Gemini Advisor",
     version="2.1.0",
 )
+
+cloud_store = AzureCloudStorage()
 
 app.add_middleware(
     CORSMiddleware,
@@ -350,11 +353,21 @@ def login(req: LoginRequest):
         },
     }
 
+@app.get("/api/health")
+def health_check():
+    return {
+        "status": "healthy",
+        "deployment_slot": os.getenv("APP_VERSION", "v1.0-BLUE"),
+        "cloud_storage_connected": cloud_store.enabled
+    }
 
 @app.get("/api/auth/me")
 def auth_me(user: dict = Depends(get_current_user)):
     return {"user": user}
 
+@app.get("/api/history")
+def get_cloud_history():
+    return {"logs": cloud_store.get_training_logs(limit=20)}
 
 @app.get("/api/health")
 def health_check():
@@ -448,14 +461,30 @@ def trigger_full_training(req: TrainTriggerRequest, _admin: dict = Depends(requi
         from rl.federated import run_full_benchmark_training
 
         online_ids = [n["id"] for n in STATE["nodes"] if n["status"] == "Online"] or [STATE["nodes"][0]["id"]]
+        rounds_val = max(1, min(50, req.federated_rounds))
+        mu_val = STATE["mu_regularization"]
+
         summary = run_full_benchmark_training(
-            federated_rounds=max(1, min(50, req.federated_rounds)),
+            federated_rounds=rounds_val,
             local_epochs=max(1, min(10, req.local_epochs)),
-            mu_proximal=STATE["mu_regularization"],
+            mu_proximal=mu_val,
             trader_ids=online_ids,
             csv_path=DATA_CSV_PATH,
         )
         _apply_results_dict(summary)
+
+        # Đồng bộ kết quả huấn luyện lên Azure Table Storage (PaaS Database)
+        if cloud_store.enabled:
+            fedplus_res = summary.get("fedplus", summary)
+            cloud_store.log_training_run(
+                method="Fed+ (Proximal RL)",
+                mu=float(mu_val),
+                rounds=int(rounds_val),
+                annual_return=float(fedplus_res.get("annual_return", 0.0)),
+                sharpe=float(fedplus_res.get("sharpe_ratio", 0.0)),
+                max_dd=float(fedplus_res.get("max_drawdown", 0.0))
+            )
+
         return {"message": f"Huấn luyện hoàn tất sau {summary['elapsed_seconds']}s!", "summary": summary}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi khi huấn luyện dữ liệu thật: {exc}")
