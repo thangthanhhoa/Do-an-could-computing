@@ -366,8 +366,11 @@ def auth_me(user: dict = Depends(get_current_user)):
     return {"user": user}
 
 @app.get("/api/history")
-def get_cloud_history():
-    return {"logs": cloud_store.get_training_logs(limit=20)}
+def get_cloud_history(_admin: dict = Depends(require_admin)):
+    try:
+        return {"logs": cloud_store.get_training_logs(limit=20)}
+    except Exception as exc:
+        return {"logs": [], "error": str(exc)}
 
 @app.get("/api/health")
 def health_check():
@@ -449,6 +452,19 @@ def upload_trained_results(req: ResultsUploadRequest, _admin: dict = Depends(req
     _apply_results_dict(res)
     return {"message": "Đã nạp kết quả huấn luyện thật (JSON) vào toàn hệ thống!"}
 
+def _sync_cloud(summary: dict, rounds: int, mu: float):
+    if not cloud_store.enabled:
+        return
+    try:
+        labels = {"fed_plus": "Fed+", "fed_avg": "FedAvg", "centralized": "Centralized",
+                  "local_only": "Local only", "sp500_bh": "S&P500 B&H"}
+        for key, label in labels.items():
+            m = summary["metrics"][key]
+            cloud_store.log_training_run(label, mu, rounds,
+                                         m["annual_return"], m["sharpe_ratio"], m["max_drawdown"])
+        cloud_store.upload_file(RESULTS_FILE, "results", "training_results.json")
+    except Exception as exc:
+        print(f"[cloud] đồng bộ thất bại: {exc}")
 
 @app.post("/api/admin/train")
 def trigger_full_training(req: TrainTriggerRequest, _admin: dict = Depends(require_admin)):
@@ -473,17 +489,7 @@ def trigger_full_training(req: TrainTriggerRequest, _admin: dict = Depends(requi
         )
         _apply_results_dict(summary)
 
-        # Đồng bộ kết quả huấn luyện lên Azure Table Storage (PaaS Database)
-        if cloud_store.enabled:
-            fedplus_res = summary.get("fedplus", summary)
-            cloud_store.log_training_run(
-                method="Fed+ (Proximal RL)",
-                mu=float(mu_val),
-                rounds=int(rounds_val),
-                annual_return=float(fedplus_res.get("annual_return", 0.0)),
-                sharpe=float(fedplus_res.get("sharpe_ratio", 0.0)),
-                max_dd=float(fedplus_res.get("max_drawdown", 0.0))
-            )
+        _sync_cloud(summary, rounds_val, mu_val)
 
         return {"message": f"Huấn luyện hoàn tất sau {summary['elapsed_seconds']}s!", "summary": summary}
     except Exception as exc:
