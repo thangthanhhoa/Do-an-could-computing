@@ -9,3 +9,7 @@ yfinance>=0.2.50
 gymnasium>=1.0.0
 matplotlib>=3.9.0
 torch>=2.4.0
+azure-storage-blob
+azure-data-tables
+pyarrow<18.0.0
+python-dotenv
