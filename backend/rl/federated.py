@@ -236,19 +236,17 @@ def run_full_benchmark_training(
         w_fedplus_clients.append(w_c)
     eq_fedplus_global, w_global = evaluate_policy(fedplus_global, test_feat, test_p, window_size)
 
-    eq_fedplus_ens = np.mean(eq_fedplus_clients, axis=0).tolist()
-    if eq_fedplus_ens[-1] >= eq_fedplus_global[-1]:
-        eq_fedplus = eq_fedplus_ens
-        best_weights = np.mean(w_fedplus_clients, axis=0)
-    else:
-        eq_fedplus = eq_fedplus_global
-        best_weights = w_global
+    # Đánh giá cố định, không chọn theo tập test: model global Fed+ so với model global FedAvg
+    eq_fedplus = eq_fedplus_global
+    eq_fedplus_pers = np.mean(eq_fedplus_clients, axis=0).tolist()
+    best_weights = w_global
 
     bench_slice = test_bench[window_size - 1 :]
     eq_sp500 = (10000.0 * (bench_slice / (bench_slice[0] + 1e-8))).tolist()
 
     metrics = {
         "fed_plus": compute_financial_metrics(eq_fedplus),
+        "fed_plus_personalized": compute_financial_metrics(eq_fedplus_pers),
         "centralized": compute_financial_metrics(eq_central),
         "fed_avg": compute_financial_metrics(eq_fedavg),
         "local_only": compute_financial_metrics(eq_local),
