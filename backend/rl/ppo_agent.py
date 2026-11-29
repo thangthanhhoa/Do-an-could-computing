@@ -160,7 +160,7 @@ def train_local_ppo(
             total_loss_accum += float(loss.item())
             n_updates += 1
 
-    return round(abs(total_loss_accum / max(1, n_updates)) * 0.05, 4)
+    return round(total_loss_accum / max(1, n_updates), 4)
 
 
 def clone_state_dict(model: nn.Module) -> Dict[str, torch.Tensor]:
