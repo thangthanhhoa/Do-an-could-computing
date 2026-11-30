@@ -9,6 +9,11 @@ services:
       - APP_VERSION=v1.0-BLUE
     expose:
       - "8000"
+    volumes:
+      - fedplus-data:/app/data
+      - fedplus-results:/app/results
+      - fedplus-models:/app/models
+      - fedplus-state:/app/state
     networks:
       - cloud-net
 
@@ -22,6 +27,11 @@ services:
       - APP_VERSION=v2.0-GREEN
     expose:
       - "8000"
+    volumes:
+      - fedplus-data:/app/data
+      - fedplus-results:/app/results
+      - fedplus-models:/app/models
+      - fedplus-state:/app/state
     networks:
       - cloud-net
 
@@ -38,6 +48,12 @@ services:
       - backend-green
     networks:
       - cloud-net
+
+volumes:
+  fedplus-data:
+  fedplus-results:
+  fedplus-models:
+  fedplus-state:
 
 networks:
   cloud-net:

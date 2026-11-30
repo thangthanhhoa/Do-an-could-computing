@@ -187,6 +187,45 @@ def _load_startup_data():
 
 _load_startup_data()
 
+STATE_FILE = os.path.join(BASE_DIR, "state", "state.json")
+
+
+def persist_state():
+    try:
+        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+        tmp = STATE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"STATE": STATE, "USERS": USERS}, f, ensure_ascii=False, default=str)
+        os.replace(tmp, STATE_FILE)
+    except Exception as exc:
+        print(f"[state] không ghi được trạng thái: {exc}")
+
+
+def restore_state():
+    if not os.path.exists(STATE_FILE):
+        return
+    try:
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        STATE.clear()
+        STATE.update(data["STATE"])
+        USERS.clear()
+        USERS.update(data["USERS"])
+        print("[state] đã nạp trạng thái từ volume chung")
+    except Exception as exc:
+        print(f"[state] không nạp được trạng thái: {exc}")
+
+
+restore_state()
+
+
+@app.middleware("http")
+async def persist_after_write(request, call_next):
+    response = await call_next(request)
+    if request.method in ("POST", "PUT", "DELETE") and response.status_code < 400:
+        persist_state()
+    return response
+
 
 # --- Simple HMAC Signed Token Helpers ---
 def create_token(username: str, role: str) -> str:
@@ -355,10 +394,13 @@ def login(req: LoginRequest):
 
 @app.get("/api/health")
 def health_check():
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
     return {
         "status": "healthy",
         "deployment_slot": os.getenv("APP_VERSION", "v1.0-BLUE"),
-        "cloud_storage_connected": cloud_store.enabled
+        "cloud_storage_connected": cloud_store.enabled,
+        "gemini_configured": bool(api_key and api_key != "your_gemini_api_key_here"),
+        "has_real_data": STATE["has_real_data"],
     }
 
 @app.get("/api/auth/me")
@@ -371,17 +413,6 @@ def get_cloud_history(_admin: dict = Depends(require_admin)):
         return {"logs": cloud_store.get_training_logs(limit=20)}
     except Exception as exc:
         return {"logs": [], "error": str(exc)}
-
-@app.get("/api/health")
-def health_check():
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_ready = bool(api_key and api_key != "your_gemini_api_key_here")
-    return {
-        "status": "ok",
-        "gemini_configured": gemini_ready,
-        "has_real_data": STATE["has_real_data"],
-        "has_csv": STATE["dataset_info"] is not None,
-    }
 
 
 def _get_or_init_portfolio(node_id: str, initial_cash: float = 10000.0) -> dict:
