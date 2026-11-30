@@ -791,8 +791,24 @@ def auto_rebalance_fedplus(user: dict = Depends(get_current_user)):
     )
     pf["trades"] = pf["trades"][:20]
     _sync_trader_balance(node_id)
+    faas_note = ""
+    try:
+        import urllib.request
+        weights = {t: round(pct / 100.0, 4) for t, pct in alloc.items() if pct > 0}
+        req_faas = urllib.request.Request(
+            "https://function-ggfhe6cxgwduccdw.eastasia-01.azurewebsites.net/api/RiskCheck",
+            data=json.dumps({"weights": weights}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req_faas, timeout=5) as resp:
+            faas_res = json.loads(resp.read().decode("utf-8"))
+            faas_note = f" | FaaS RiskCheck: {faas_res.get('risk_status')} ({faas_res.get('max_weight_asset')}: {faas_res.get('max_weight')*100:.1f}%)"
+    except Exception:
+        pass
+
     return {
-        "message": f"[{user['username']}] Đã tự động tái cân bằng danh mục theo tỷ trọng tối ưu {STATE['algorithm']}!",
+        "message": f"[{user['username']}] Đã tự động tái cân bằng danh mục theo tỷ trọng tối ưu {STATE['algorithm']}!{faas_note}",
         "trader_portfolio": pf,
     }
 
