@@ -12,4 +12,4 @@ torch>=2.4.0
 azure-storage-blob
 azure-data-tables
 pyarrow<18.0.0
-python-dotenv
+apscheduler>=3.10.4
