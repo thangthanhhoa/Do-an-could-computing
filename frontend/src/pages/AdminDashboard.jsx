@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react';
 import {
   Activity,
   Check,
+  CloudDownload,
   Cpu,
   Database,
   Edit3,
-  FileUp,
   Play,
   Plus,
-  RotateCcw,
   Save,
   Server,
   Settings,
@@ -28,7 +27,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { federatedApi } from '../services/api';
+import api, { federatedApi } from '../services/api';
 
 export default function AdminDashboard({ data, onRefresh }) {
   const [isTraining, setIsTraining] = useState(false);
@@ -48,6 +47,8 @@ export default function AdminDashboard({ data, onRefresh }) {
   });
   const [allocForm, setAllocForm] = useState(data.allocation || {});
   const [fullTraining, setFullTraining] = useState(false);
+  const [autoEtlRunning, setAutoEtlRunning] = useState(false);
+  const [etlStatus, setEtlStatus] = useState(null);
   const [trainRounds, setTrainRounds] = useState(10);
   const [toast, setToast] = useState({ text: '', type: 'success' });
 
@@ -55,33 +56,43 @@ export default function AdminDashboard({ data, onRefresh }) {
     setAllocForm(data.allocation || {});
   }, [data.allocation]);
 
-  const handleUploadCsv = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+ const fetchEtlStatus = async () => {
     try {
-      const content = await file.text();
-      const res = await federatedApi.uploadCsv(file.name, content);
-      await onRefresh();
-      showToast(res.data.message);
-    } catch (err) {
-      showToast(err?.response?.data?.detail || 'Lỗi khi nạp file CSV');
-    } finally {
-      e.target.value = '';
+      const res = await federatedApi.getEtlStatus();
+      const nextData = res.data;
+      setEtlStatus((prev) => {
+        const wasRunning = prev?.etl?.status === 'running';
+        const isNowDone = nextData?.etl?.status && nextData.etl.status !== 'running';
+        if (wasRunning && isNowDone && typeof onRefresh === 'function') {
+          onRefresh();
+        }
+        return nextData;
+      });
+    } catch {
+      // Bỏ qua nếu backend chưa phản hồi status
     }
   };
 
-  const handleUploadJson = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  useEffect(() => {
+    fetchEtlStatus();
+    const timer = setInterval(fetchEtlStatus, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleAutoEtl = async () => {
+    setAutoEtlRunning(true);
     try {
-      const parsed = JSON.parse(await file.text());
-      const res = await federatedApi.uploadResults(parsed);
+      const res = await federatedApi.triggerAutoEtl(Number(trainRounds) || 10);
       await onRefresh();
-      showToast(res.data.message);
+      await fetchEtlStatus();
+      showToast(res.data?.message || 'Đã đồng bộ dữ liệu S&P 500 lên Azure và huấn luyện Fed+!');
     } catch (err) {
-      showToast(err?.response?.data?.detail || 'File JSON kết quả không hợp lệ');
+      showToast(
+        err?.response?.data?.detail || err?.message || 'Lỗi khi chạy Auto ETL & Train',
+        'error'
+      );
     } finally {
-      e.target.value = '';
+      setAutoEtlRunning(false);
     }
   };
 
@@ -90,21 +101,12 @@ export default function AdminDashboard({ data, onRefresh }) {
     try {
       const res = await federatedApi.runFullTrain(Number(trainRounds), 4);
       await onRefresh();
+      await fetchEtlStatus();
       showToast(res.data.message);
     } catch (err) {
-      showToast(err?.response?.data?.detail || err?.message || 'Lỗi khi huấn luyện từ CSV', 'error');
+      showToast(err?.response?.data?.detail || err?.message || 'Lỗi khi huấn luyện mô hình', 'error');
     } finally {
       setFullTraining(false);
-    }
-  };
-
-  const handleResetAll = async () => {
-    try {
-      const res = await federatedApi.resetData();
-      await onRefresh();
-      showToast(res.data.message);
-    } catch (err) {
-      showToast(err?.response?.data?.detail || 'Lỗi khi làm sạch dữ liệu');
     }
   };
 
@@ -232,7 +234,7 @@ export default function AdminDashboard({ data, onRefresh }) {
         </div>
       )}
 
-      {/* Real Data Ingestion & Training Panel */}
+{/* Automated Cloud ETL Status Banner */}
       <section className="rounded-2xl border border-cyan-500/30 bg-slate-900/80 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -241,68 +243,32 @@ export default function AdminDashboard({ data, onRefresh }) {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white">
-                Nguồn dữ liệu
+                Nguồn dữ liệu tự động (yfinance → Azure Storage)
               </h2>
               <p className="mt-0.5 text-xs text-slate-400">
                 {data.dataset_info
-                  ? `${data.dataset_info.rows} phiên (${data.dataset_info.start_date} – ${data.dataset_info.end_date}) • ${data.dataset_info.tickers.join(', ')}`
+                  ? `${data.dataset_info.rows} phiên (${data.dataset_info.start_date} – ${data.dataset_info.end_date}, giờ sàn Mỹ EST) • ${data.dataset_info.tickers.join(', ')}`
                   : data.has_real_data
-                    ? `Đã nạp kết quả huấn luyện`
-                    : 'Chưa có dữ liệu'}
+                    ? 'Đã đồng bộ kết quả huấn luyện'
+                    : 'Đang chờ đồng bộ dữ liệu S&P 500...'}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Lịch tự động: <span className="text-cyan-300">00:05 hằng ngày (UTC+7)</span>
+                {' • '}
+                Cập nhật hệ thống gần nhất:{' '}
+                <span className="text-emerald-400">
+                  {etlStatus?.etl?.last_run || data.trained_at || 'Chưa chạy'} (UTC+7)
+                </span>
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25">
-              <FileUp className="h-3.5 w-3.5" />
-              Nạp CSV
-              <input type="file" accept=".csv" onChange={handleUploadCsv} className="hidden" />
-            </label>
-
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 px-3 py-2 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/25">
-              <FileUp className="h-3.5 w-3.5" />
-              Nạp JSON
-              <input type="file" accept=".json" onChange={handleUploadJson} className="hidden" />
-            </label>
-
-            {data.dataset_info && (
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={trainRounds}
-                  onChange={(e) => setTrainRounds(e.target.value)}
-                  title="Số vòng huấn luyện"
-                  className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2 py-2 text-center font-mono text-xs text-white"
-                />
-                <button
-                  type="button"
-                  onClick={handleFullTrain}
-                  disabled={fullTraining}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-60"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  {fullTraining ? 'Đang huấn luyện...' : 'Huấn luyện'}
-                </button>
-              </div>
-            )}
-
-            {(data.has_real_data || data.dataset_info) && (
-              <button
-                type="button"
-                onClick={handleResetAll}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Xóa dữ liệu
-              </button>
-            )}
-          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            Tự động đồng bộ
+          </span>
         </div>
       </section>
-
       {/* Admin Control Bar */}
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-500/30 bg-indigo-950/20 p-5">
         <div className="flex flex-wrap items-center gap-4">
@@ -581,8 +547,7 @@ export default function AdminDashboard({ data, onRefresh }) {
           </table>
         </div>
       </section>
-
-      {/* Grid: Equity Curve + Allocation Editor */}
+      
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Equity Curve */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 lg:col-span-2">
@@ -592,12 +557,12 @@ export default function AdminDashboard({ data, onRefresh }) {
                 Tăng trưởng tài sản
               </h2>
               <p className="text-xs text-slate-400">
-                {data.test_period || 'S&P 500'} • Vốn khởi điểm $10,000
+                {data.test_period || 'S&P 500'} (phiên NYSE/NASDAQ - EST) • Vốn khởi điểm $10,000
               </p>
             </div>
             {data.trained_at && (
               <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 ring-1 ring-emerald-500/30">
-                Cập nhật: {data.trained_at}
+                Huấn luyện: {data.trained_at} (UTC+7)
               </span>
             )}
           </div>

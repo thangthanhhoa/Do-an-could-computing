@@ -24,11 +24,11 @@ export const authApi = {
 export const federatedApi = {
   getDashboard: () => api.get('/dashboard'),
   triggerRound: () => api.post('/federated/start-round', {}, { timeout: 180000 }),
-  uploadCsv: (filename, content) => api.post('/admin/upload-csv', { filename, content }, { timeout: 60000 }),
-  uploadResults: (results) => api.post('/admin/upload-results', { results }),
+  getEtlStatus: () => api.get('/etl/status'),
+  triggerAutoEtl: (rounds = 10) =>
+    api.post(`/etl/trigger?rounds=${rounds}`, {}, { timeout: 300000 }),
   runFullTrain: (federated_rounds = 10, local_epochs = 4) =>
     api.post('/admin/train', { federated_rounds, local_epochs }, { timeout: 300000 }),
-  resetData: () => api.post('/admin/reset-data'),
   updateConfig: (algorithm, mu_regularization) =>
     api.put('/admin/config', { algorithm, mu_regularization }),
   createNode: (payload) => api.post('/admin/nodes', payload),

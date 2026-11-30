@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import time
+import threading
 from typing import Dict, List, Literal, Optional
 
 from cloud_storage import AzureCloudStorage
@@ -11,6 +12,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from apscheduler.schedulers.background import BackgroundScheduler
 
 load_dotenv()
 
@@ -175,7 +177,94 @@ def _apply_results_dict(res: dict):
             pf["holdings"].setdefault(sym, 0)
 
 
+ETL_STATUS = {"last_run": None, "status": "idle", "benchmark": None}
+
+RUNTIME_STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "runtime_state.json")
+_LAST_SYNC_MTIME = 0.0
+
+def save_runtime_state():
+    """Lưu đồng thời STATE và ETL_STATUS ra volume dùng chung giữa Blue và Green."""
+    global _LAST_SYNC_MTIME
+    os.makedirs(os.path.dirname(RUNTIME_STATE_FILE), exist_ok=True)
+    tmp_path = f"{RUNTIME_STATE_FILE}.{os.getpid()}.tmp"
+    payload = {
+        "STATE": STATE,
+        "ETL_STATUS": ETL_STATUS,
+        "saved_at": time.time(),
+    }
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, default=str)
+    os.replace(tmp_path, RUNTIME_STATE_FILE)
+    _LAST_SYNC_MTIME = os.path.getmtime(RUNTIME_STATE_FILE)
+
+def load_runtime_state():
+    """Nạp trạng thái mới nhất từ file dùng chung nếu container kia vừa cập nhật."""
+    global _LAST_SYNC_MTIME
+    if not os.path.exists(RUNTIME_STATE_FILE):
+        return
+    mtime = os.path.getmtime(RUNTIME_STATE_FILE)
+    if mtime > _LAST_SYNC_MTIME:
+        try:
+            with open(RUNTIME_STATE_FILE, "r", encoding="utf-8") as f:
+                payload = json.load(f)
+            if "STATE" in payload and isinstance(payload["STATE"], dict):
+                STATE.update(payload["STATE"])
+            if "ETL_STATUS" in payload and isinstance(payload["ETL_STATUS"], dict):
+                ETL_STATUS.update(payload["ETL_STATUS"])
+                # Tự mở khóa nếu trạng thái running bị treo quá 3 phút
+                if ETL_STATUS.get("status") == "running" and (time.time() - payload.get("saved_at", mtime) > 180):
+                    ETL_STATUS["status"] = "success"
+            _LAST_SYNC_MTIME = mtime
+        except Exception:
+            pass
+
+def automated_etl_and_train(rounds: int = 10):
+    """Tự động chạy scripts/etl.py (yfinance -> Azure Blob CSV/Parquet) -> Huấn luyện Fed+ -> Ghi log Azure Table."""
+    load_runtime_state()
+    ETL_STATUS["status"] = "running"
+    save_runtime_state()
+    try:
+        from scripts.etl import run_etl
+        from rl.federated import run_full_benchmark_training
+
+        bench_res = run_etl()
+        _refresh_dataset_info()
+
+        online_ids = [n["id"] for n in STATE["nodes"] if n["status"] == "Online"] or [STATE["nodes"][0]["id"]]
+        mu_val = STATE["mu_regularization"]
+        summary = run_full_benchmark_training(
+            federated_rounds=rounds,
+            local_epochs=4,
+            mu_proximal=mu_val,
+            trader_ids=online_ids,
+            csv_path=DATA_CSV_PATH,
+        )
+        _apply_results_dict(summary)
+        _sync_cloud(summary, rounds, mu_val)
+
+        ETL_STATUS["last_run"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        ETL_STATUS["status"] = "success"
+        ETL_STATUS["benchmark"] = bench_res
+        save_runtime_state()
+        return {"etl": bench_res, "summary": summary}
+    except Exception as exc:
+        ETL_STATUS["status"] = f"error: {exc}"
+        save_runtime_state()
+        raise
+
+
+scheduler = BackgroundScheduler(timezone="Asia/Ho_Chi_Minh")
+scheduler.add_job(automated_etl_and_train, "cron", hour=0, minute=5, id="daily_sp500_etl", replace_existing=True)
+
+def _run_startup_etl_safe():
+    try:
+        automated_etl_and_train(rounds=10)
+    except Exception as exc:
+        print(f"[startup] Auto-ETL skipped: {exc}")
+
+
 def _load_startup_data():
+    load_runtime_state()
     _refresh_dataset_info()
     if os.path.exists(RESULTS_FILE):
         try:
@@ -184,49 +273,17 @@ def _load_startup_data():
         except Exception as exc:
             print(f"[startup] Warning loading {RESULTS_FILE}: {exc}")
 
+    # Chỉ slot BLUE chạy Auto-ETL ở luồng nền (không chặn cổng Uvicorn và không đụng SQLite với GREEN)
+    is_blue = "BLUE" in os.getenv("APP_VERSION", "v1.0-BLUE").upper()
+    if is_blue and (not os.path.exists(DATA_CSV_PATH) or not os.path.exists(RESULTS_FILE)):
+        threading.Thread(target=_run_startup_etl_safe, daemon=True).start()
+
+    # Chỉ bật lịch chạy tự động hằng ngày trên slot BLUE để tránh 2 container Blue/Green chạy trùng giờ
+    if is_blue and not scheduler.running:
+        scheduler.start()
+
 
 _load_startup_data()
-
-STATE_FILE = os.path.join(BASE_DIR, "state", "state.json")
-
-
-def persist_state():
-    try:
-        os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
-        tmp = STATE_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"STATE": STATE, "USERS": USERS}, f, ensure_ascii=False, default=str)
-        os.replace(tmp, STATE_FILE)
-    except Exception as exc:
-        print(f"[state] không ghi được trạng thái: {exc}")
-
-
-def restore_state():
-    if not os.path.exists(STATE_FILE):
-        return
-    try:
-        with open(STATE_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        STATE.clear()
-        STATE.update(data["STATE"])
-        USERS.clear()
-        USERS.update(data["USERS"])
-        print("[state] đã nạp trạng thái từ volume chung")
-    except Exception as exc:
-        print(f"[state] không nạp được trạng thái: {exc}")
-
-
-restore_state()
-
-
-@app.middleware("http")
-async def persist_after_write(request, call_next):
-    response = await call_next(request)
-    if request.method in ("POST", "PUT", "DELETE") and response.status_code < 400:
-        persist_state()
-    return response
-
-
 # --- Simple HMAC Signed Token Helpers ---
 def create_token(username: str, role: str) -> str:
     payload = json.dumps({"sub": username, "role": role, "exp": int(time.time()) + 86400}).encode()
@@ -395,17 +452,21 @@ def login(req: LoginRequest):
 @app.get("/api/health")
 def health_check():
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_ready = bool(api_key and api_key != "your_gemini_api_key_here")
     return {
         "status": "healthy",
         "deployment_slot": os.getenv("APP_VERSION", "v1.0-BLUE"),
         "cloud_storage_connected": cloud_store.enabled,
-        "gemini_configured": bool(api_key and api_key != "your_gemini_api_key_here"),
+        "gemini_configured": gemini_ready,
         "has_real_data": STATE["has_real_data"],
+        "has_csv": STATE["dataset_info"] is not None,
     }
+
 
 @app.get("/api/auth/me")
 def auth_me(user: dict = Depends(get_current_user)):
     return {"user": user}
+
 
 @app.get("/api/history")
 def get_cloud_history(_admin: dict = Depends(require_admin)):
@@ -414,6 +475,25 @@ def get_cloud_history(_admin: dict = Depends(require_admin)):
     except Exception as exc:
         return {"logs": [], "error": str(exc)}
 
+
+@app.get("/api/etl/status")
+def get_etl_status():
+    load_runtime_state()
+    return {
+        "etl": ETL_STATUS,
+        "dataset_info": STATE["dataset_info"],
+        "trained_at": STATE["trained_at"],
+    }
+
+
+@app.post("/api/etl/trigger")
+def trigger_etl_now(rounds: int = 10):
+    """Kích hoạt ngay quy trình tự động kéo yfinance -> Azure Blob (CSV/Parquet) -> Huấn luyện Fed+."""
+    res = automated_etl_and_train(rounds=max(1, min(30, rounds)))
+    return {
+        "message": "Đã tự động chạy ETL (yfinance -> Azure Blob) và phân tích Fed+!",
+        **res,
+    }
 
 def _get_or_init_portfolio(node_id: str, initial_cash: float = 10000.0) -> dict:
     if node_id not in STATE["portfolios"]:
@@ -427,6 +507,7 @@ def _get_or_init_portfolio(node_id: str, initial_cash: float = 10000.0) -> dict:
 
 @app.get("/api/dashboard")
 def get_dashboard(user: dict = Depends(get_current_user)):
+    load_runtime_state()
     node_id = user.get("node_id") or "trader-node-1"
     node_obj = next((n for n in STATE["nodes"] if n["id"] == node_id), STATE["nodes"][0])
     pf = _get_or_init_portfolio(node_obj["id"], node_obj["balance"])
@@ -466,6 +547,7 @@ def upload_real_csv(req: CsvUploadRequest, _admin: dict = Depends(require_admin)
         raise HTTPException(status_code=400, detail=f"File CSV không hợp lệ: {exc}")
 
     _refresh_dataset_info()
+    save_runtime_state()
     return {
         "message": f"Đã nạp file CSV thật ({len(df)} phiên, các mã: {', '.join(tickers)})! Bấm 'Huấn luyện từ CSV' để chạy thuật toán.",
         "dataset_info": STATE["dataset_info"],
@@ -481,6 +563,7 @@ def upload_trained_results(req: ResultsUploadRequest, _admin: dict = Depends(req
     with open(RESULTS_FILE, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=2)
     _apply_results_dict(res)
+    save_runtime_state()
     return {"message": "Đã nạp kết quả huấn luyện thật (JSON) vào toàn hệ thống!"}
 
 def _sync_cloud(summary: dict, rounds: int, mu: float):
@@ -521,6 +604,7 @@ def trigger_full_training(req: TrainTriggerRequest, _admin: dict = Depends(requi
         _apply_results_dict(summary)
 
         _sync_cloud(summary, rounds_val, mu_val)
+        save_runtime_state()
 
         return {"message": f"Huấn luyện hoàn tất sau {summary['elapsed_seconds']}s!", "summary": summary}
     except Exception as exc:
@@ -540,6 +624,7 @@ def reset_all_data(_admin: dict = Depends(require_admin)):
     fresh = _make_clean_initial_state()
     STATE.clear()
     STATE.update(fresh)
+    save_runtime_state()
     return {"message": "Đã làm sạch toàn bộ dữ liệu về trạng thái khởi đầu!"}
 
 
@@ -572,6 +657,7 @@ def start_federated_round(_admin: dict = Depends(require_admin)):
             node["round"] = f"{STATE['current_round']}/{STATE['total_rounds']}"
             node["loss"] = inc["node_losses"][node["id"]]
 
+    save_runtime_state()
     return {
         "message": f"Hoàn tất {STATE['algorithm']} Round {STATE['current_round']} trên dữ liệu thật",
         "current_round": STATE["current_round"],
@@ -586,6 +672,7 @@ def update_config(req: ConfigUpdateRequest, _admin: dict = Depends(require_admin
         raise HTTPException(status_code=400, detail="Hệ số mu phải nằm trong khoảng 0.0 đến 1.0")
     STATE["algorithm"] = req.algorithm
     STATE["mu_regularization"] = round(req.mu_regularization, 4)
+    save_runtime_state()
     return {
         "message": "Đã cập nhật cấu hình thuật toán",
         "algorithm": STATE["algorithm"],
@@ -641,6 +728,7 @@ def create_node(req: NodeCreateRequest, _admin: dict = Depends(require_admin)):
         "loss": round(max(0.0, req.loss), 4),
     }
     STATE["nodes"].append(new_node)
+    save_runtime_state()
     return {
         "message": f"Đã tạo {node_id} kèm tài khoản đăng nhập riêng: {raw_user} / {password}",
         "node": new_node,
@@ -659,6 +747,7 @@ def delete_node(node_id: str, _admin: dict = Depends(require_admin)):
             if owner and owner != "admin" and owner in USERS:
                 del USERS[owner]
             STATE["portfolios"].pop(node_id, None)
+            save_runtime_state()
             return {"message": f"Đã xóa {node_id} và dữ liệu cục bộ của tài khoản {owner}", "nodes": STATE["nodes"]}
     raise HTTPException(status_code=404, detail=f"Không tìm thấy node {node_id}")
 
@@ -677,6 +766,7 @@ def update_node_data(node_id: str, req: NodeUpdateRequest, _admin: dict = Depend
                 node["status"] = req.status
             if req.loss is not None:
                 node["loss"] = round(max(0.0, req.loss), 4)
+            save_runtime_state()
             return {"message": f"Đã cập nhật dữ liệu cho {node_id}", "node": node, "nodes": STATE["nodes"]}
     raise HTTPException(status_code=404, detail=f"Không tìm thấy node {node_id}")
 
@@ -687,6 +777,7 @@ def update_allocation(req: AllocationUpdateRequest, _admin: dict = Depends(requi
     if abs(total - 100) > 0.5:
         raise HTTPException(status_code=400, detail=f"Tổng tỷ trọng cổ phiếu phải bằng 100% (hiện tại: {total:.1f}%)")
     STATE["allocation"] = {k.upper(): round(v, 1) for k, v in req.allocation.items()}
+    save_runtime_state()
     return {"message": "Đã cập nhật tỷ trọng danh mục", "allocation": STATE["allocation"]}
 
 
@@ -746,6 +837,7 @@ def place_trade(req: TradeRequest, user: dict = Depends(get_current_user)):
     pf["trades"].insert(0, trade_record)
     pf["trades"] = pf["trades"][:20]
     _sync_trader_balance(node_id)
+    save_runtime_state()
 
     action_label = "Mua" if req.side == "BUY" else "Bán"
     return {
@@ -791,24 +883,9 @@ def auto_rebalance_fedplus(user: dict = Depends(get_current_user)):
     )
     pf["trades"] = pf["trades"][:20]
     _sync_trader_balance(node_id)
-    faas_note = ""
-    try:
-        import urllib.request
-        weights = {t: round(pct / 100.0, 4) for t, pct in alloc.items() if pct > 0}
-        req_faas = urllib.request.Request(
-            "https://function-ggfhe6cxgwduccdw.eastasia-01.azurewebsites.net/api/RiskCheck",
-            data=json.dumps({"weights": weights}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req_faas, timeout=5) as resp:
-            faas_res = json.loads(resp.read().decode("utf-8"))
-            faas_note = f" | FaaS RiskCheck: {faas_res.get('risk_status')} ({faas_res.get('max_weight_asset')}: {faas_res.get('max_weight')*100:.1f}%)"
-    except Exception:
-        pass
-
+    save_runtime_state()
     return {
-        "message": f"[{user['username']}] Đã tự động tái cân bằng danh mục theo tỷ trọng tối ưu {STATE['algorithm']}!{faas_note}",
+        "message": f"[{user['username']}] Đã tự động tái cân bằng danh mục theo tỷ trọng tối ưu {STATE['algorithm']}!",
         "trader_portfolio": pf,
     }
 
@@ -833,6 +910,7 @@ def trader_local_update(user: dict = Depends(get_current_user)):
                 "node": node,
                 "nodes": STATE["nodes"],
             }
+    save_runtime_state()
     raise HTTPException(status_code=404, detail="Không tìm thấy Trader Node")
 
 
