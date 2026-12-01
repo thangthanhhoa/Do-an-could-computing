@@ -46,7 +46,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
 
   const showToast = (text, type = 'success') => {
     setToast({ text, type });
-    setTimeout(() => setToast({ text: '', type: 'success' }), 4000);
+    setTimeout(() => setToast({ text: '', type: 'success' }), 15000);
   };
 
   const handleLocalTrain = async () => {

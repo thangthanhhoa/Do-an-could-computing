@@ -93,7 +93,7 @@ export default function App() {
       </header>
 
       {/* Role-based Dashboard */}
-      {!dashboardData || loading ? (
+      {!dashboardData ? (
         <div className="flex h-64 items-center justify-center text-sm text-slate-400">
           Đang tải dữ liệu...
         </div>
