@@ -264,7 +264,6 @@ def _run_startup_etl_safe():
 
 
 def _load_startup_data():
-    load_runtime_state()
     _refresh_dataset_info()
     if os.path.exists(RESULTS_FILE):
         try:
@@ -272,6 +271,7 @@ def _load_startup_data():
                 _apply_results_dict(json.load(f))
         except Exception as exc:
             print(f"[startup] Warning loading {RESULTS_FILE}: {exc}")
+    load_runtime_state()
 
     # Chỉ slot BLUE chạy Auto-ETL ở luồng nền (không chặn cổng Uvicorn và không đụng SQLite với GREEN)
     is_blue = "BLUE" in os.getenv("APP_VERSION", "v1.0-BLUE").upper()
