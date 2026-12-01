@@ -577,6 +577,11 @@ def _sync_cloud(summary: dict, rounds: int, mu: float):
             cloud_store.log_training_run(label, mu, rounds,
                                          m["annual_return"], m["sharpe_ratio"], m["max_drawdown"])
         cloud_store.upload_file(RESULTS_FILE, "results", "training_results.json")
+        models_dir = os.path.join(BASE_DIR, "models")
+        if os.path.isdir(models_dir):
+            for fname in os.listdir(models_dir):
+                if fname.endswith(".pt"):
+                    cloud_store.upload_file(os.path.join(models_dir, fname), "models", fname)
     except Exception as exc:
         print(f"[cloud] đồng bộ thất bại: {exc}")
 
