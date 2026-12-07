@@ -28,4 +28,4 @@ docker compose exec -T frontend nginx -s reload
 
 echo "[4/4] Kiểm tra"
 sleep 1
-curl -s localhost/api/health; echo
+curl -s "localhost:${GATEWAY_PORT:-80}/api/health"; echo
