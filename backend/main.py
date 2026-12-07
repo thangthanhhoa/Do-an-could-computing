@@ -970,7 +970,11 @@ def advisor_chat(req: ChatRequest):
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    base_url = os.getenv("GEMINI_BASE_URL", "").strip().rstrip("/")
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(base_url=base_url) if base_url else None,
+    )
     system_instruction = (
         "Bạn là Trợ lý AI thông minh, thân thiện và trò chuyện tự nhiên như một người bạn (giống ChatGPT / Gemini). "
         "Bạn có thể thoải mái chào hỏi, trả lời mọi câu hỏi tự do về đời sống, công nghệ, lập trình, tài chính, chứng khoán. "
