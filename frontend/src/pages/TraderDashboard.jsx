@@ -54,7 +54,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
     try {
       const res = await federatedApi.traderLocalUpdate();
       await onRefresh();
-      showToast(res.data.message);
+      showToast(res.data.message, (res.data.message?.includes("WARNING") || res.data.message?.includes("High Concentration")) ? "error" : "success");
     } catch (err) {
       showToast(err?.response?.data?.detail || 'Không thể chạy huấn luyện cục bộ', 'error');
     } finally {
@@ -69,7 +69,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
     try {
       const res = await federatedApi.placeTrade(activeTicker, side, Number(quantity));
       await onRefresh();
-      showToast(res.data.message);
+      showToast(res.data.message, (res.data.message?.includes("WARNING") || res.data.message?.includes("High Concentration")) ? "error" : "success");
     } catch (err) {
       showToast(err?.response?.data?.detail || 'Lỗi đặt lệnh giao dịch', 'error');
     } finally {
@@ -82,7 +82,7 @@ export default function TraderDashboard({ user, data, onRefresh }) {
     try {
       const res = await federatedApi.autoRebalance();
       await onRefresh();
-      showToast(res.data.message);
+      showToast(res.data.message, (res.data.message?.includes("WARNING") || res.data.message?.includes("High Concentration")) ? "error" : "success");
     } catch (err) {
       showToast(err?.response?.data?.detail || 'Lỗi tái cân bằng danh mục', 'error');
     } finally {

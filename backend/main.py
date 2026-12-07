@@ -844,9 +844,29 @@ def place_trade(req: TradeRequest, user: dict = Depends(get_current_user)):
     _sync_trader_balance(node_id)
     save_runtime_state()
 
+    faas_note = ""
+    try:
+        import urllib.request
+        prices = STATE.get("stock_prices", {})
+        total_val = pf["cash"] + sum(pf["holdings"].get(t, 0) * prices.get(t, 0) for t in prices)
+        if total_val > 0:
+            weights = {t: round((pf["holdings"].get(t, 0) * prices.get(t, 0)) / total_val, 4) for t in prices if pf["holdings"].get(t, 0) > 0}
+            if weights:
+                req_faas = urllib.request.Request(
+                    "https://function-ggfhe6cxgwduccdw.eastasia-01.azurewebsites.net/api/RiskCheck",
+                    data=json.dumps({"weights": weights}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_faas, timeout=15) as resp:
+                    faas_res = json.loads(resp.read().decode("utf-8"))
+                    faas_note = f" | FaaS RiskCheck: {faas_res.get('risk_status')} ({faas_res.get('max_weight_asset')}: {faas_res.get('max_weight')*100:.1f}%)"
+    except Exception as e:
+        faas_note = f" | FaaS Error: {e}"
+
     action_label = "Mua" if req.side == "BUY" else "Bán"
     return {
-        "message": f"[{user['username']}] Khớp lệnh {action_label} {req.quantity:g} cp {ticker} giá ${price} (Phí 0.1%: ${fee})",
+        "message": f"[{user['username']}] Khớp lệnh {action_label} {req.quantity:g} cp {ticker} giá ${price} (Phí 0.1%: ${fee}){faas_note}",
         "trade": trade_record,
         "trader_portfolio": pf,
     }
