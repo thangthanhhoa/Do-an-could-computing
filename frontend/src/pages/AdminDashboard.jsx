@@ -30,6 +30,24 @@ import {
 import api, { federatedApi } from '../services/api';
 
 export default function AdminDashboard({ data, onRefresh }) {
+  const [syncing, setSyncing] = useState(false);
+  const handleSyncNow = async () => {
+    setSyncing(true);
+    try {
+      const token = localStorage.getItem("fedplus_token");
+      const res = await fetch("/api/etl/trigger?rounds=10", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      window.location.reload();
+    } catch (err) {
+      alert("Không thể đồng bộ dữ liệu: " + err.message);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const [isTraining, setIsTraining] = useState(false);
   const [algorithm, setAlgorithm] = useState(data.algorithm || 'Fed+');
   const [mu, setMu] = useState(data.mu_regularization ?? 0.05);
@@ -263,10 +281,21 @@ export default function AdminDashboard({ data, onRefresh }) {
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            Tự động đồng bộ
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleSyncNow}
+              disabled={syncing}
+              className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-500/20 px-3.5 py-1 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <CloudDownload className={`h-3.5 w-3.5 ${syncing ? "animate-bounce" : ""}`} />
+              {syncing ? "Đang đồng bộ..." : "Đồng bộ ngay"}
+            </button>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              Tự động đồng bộ
+            </span>
+          </div>
         </div>
       </section>
       {/* Admin Control Bar */}

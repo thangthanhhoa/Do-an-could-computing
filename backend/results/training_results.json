@@ -1,8 +1,8 @@
 {
-  "trained_at": "2026-12-02 00:07:44",
-  "elapsed_seconds": 158.42,
-  "train_period": "2015-02-02 -> 2024-04-22",
-  "test_period": "2024-05-06 -> 2026-12-01",
+  "trained_at": "2026-12-07 22:24:32",
+  "elapsed_seconds": 90.18,
+  "train_period": "2015-02-02 -> 2024-04-25",
+  "test_period": "2024-05-09 -> 2026-12-07",
   "federated_rounds": 10,
   "mu_regularization": 0.05,
   "tickers": [
@@ -20,81 +20,75 @@
     "XOM"
   ],
   "stock_prices": {
-    "AAPL": 351.0,
-    "AMZN": 255.88,
-    "GOOGL": 298.79,
-    "JNJ": 269.72,
-    "JPM": 325.32,
-    "META": 650.0,
-    "MSFT": 473.4,
-    "NVDA": 157.1,
-    "PG": 171.79,
-    "V": 425.29,
-    "WMT": 127.39,
-    "XOM": 163.23
+    "AAPL": 348.31,
+    "AMZN": 256.77,
+    "GOOGL": 289.49,
+    "JNJ": 268.39,
+    "JPM": 315.86,
+    "META": 649.66,
+    "MSFT": 456.47,
+    "NVDA": 130.83,
+    "PG": 176.88,
+    "V": 437.61,
+    "WMT": 126.52,
+    "XOM": 163.81
   },
   "allocation": {
-    "AAPL": 8,
-    "AMZN": 8,
-    "GOOGL": 6,
-    "JNJ": 8,
-    "JPM": 4,
+    "AAPL": 10,
+    "AMZN": 5,
+    "GOOGL": 5,
+    "JNJ": 3,
+    "JPM": 7,
     "META": 6,
-    "MSFT": 11,
-    "NVDA": 7,
-    "PG": 5,
+    "MSFT": 5,
+    "NVDA": 9,
+    "PG": 6,
     "V": 8,
-    "WMT": 11,
-    "XOM": 8,
-    "CASH": 10
+    "WMT": 7,
+    "XOM": 10,
+    "CASH": 19
   },
   "metrics": {
     "fed_plus": {
-      "annual_return": 20.46,
-      "sharpe_ratio": 1.1,
-      "max_drawdown": -16.54
+      "annual_return": 15.1,
+      "sharpe_ratio": 0.85,
+      "max_drawdown": -15.52
     },
     "fed_plus_personalized": {
-      "annual_return": 20.46,
-      "sharpe_ratio": 1.1,
-      "max_drawdown": -16.54
+      "annual_return": 15.1,
+      "sharpe_ratio": 0.85,
+      "max_drawdown": -15.52
     },
     "centralized": {
-      "annual_return": 17.36,
-      "sharpe_ratio": 0.92,
-      "max_drawdown": -16.24
+      "annual_return": 18.15,
+      "sharpe_ratio": 0.96,
+      "max_drawdown": -17.54
     },
     "fed_avg": {
-      "annual_return": 20.7,
-      "sharpe_ratio": 1.16,
-      "max_drawdown": -17.13
+      "annual_return": 16.58,
+      "sharpe_ratio": 0.87,
+      "max_drawdown": -17.32
     },
     "local_only": {
-      "annual_return": 18.47,
-      "sharpe_ratio": 0.99,
-      "max_drawdown": -17.53
+      "annual_return": 17.59,
+      "sharpe_ratio": 0.94,
+      "max_drawdown": -18.46
     },
     "sp500_bh": {
-      "annual_return": 16.3,
-      "sharpe_ratio": 0.75,
+      "annual_return": 15.07,
+      "sharpe_ratio": 0.69,
       "max_drawdown": -18.76
     }
   },
   "node_losses": {
-    "trader-node-1": 0.1758,
-    "trader-node-2": 0.1862,
-    "trader-node-3": 0.3553,
-    "trader-node-4": 1.0733,
-    "trader-node-5": 0.6695,
-    "trader-node-6": 1.4172
+    "trader-node-1": 0.1666,
+    "trader-node-2": 0.2977,
+    "trader-node-3": 0.415
   },
   "trader_final_balances": {
-    "trader-node-1": 16099.93,
-    "trader-node-2": 16108.02,
-    "trader-node-3": 16112.94,
-    "trader-node-4": 16135.59,
-    "trader-node-5": 16066.86,
-    "trader-node-6": 16100.82
+    "trader-node-1": 14319.79,
+    "trader-node-2": 14332.97,
+    "trader-node-3": 14372.5
   },
   "equity_curve": [
     {
@@ -107,259 +101,259 @@
     },
     {
       "month": "2024-05",
-      "fedPlus": 10215.9,
-      "centralized": 10191.18,
-      "fedAvg": 10279.25,
-      "localOnly": 10243.17,
-      "sp500": 10209.07
+      "fedPlus": 10126.55,
+      "centralized": 10202.44,
+      "fedAvg": 10148.95,
+      "localOnly": 10113.5,
+      "sp500": 10138.42
     },
     {
       "month": "2024-06",
-      "fedPlus": 10694.82,
-      "centralized": 10595.77,
-      "fedAvg": 10700.39,
-      "localOnly": 10660.16,
-      "sp500": 10569.25
+      "fedPlus": 10440.1,
+      "centralized": 10693.72,
+      "fedAvg": 10581.56,
+      "localOnly": 10484.57,
+      "sp500": 10496.1
     },
     {
       "month": "2024-07",
-      "fedPlus": 10711.89,
-      "centralized": 10528.06,
-      "fedAvg": 10741.2,
-      "localOnly": 10594.58,
-      "sp500": 10697.24
+      "fedPlus": 10363.32,
+      "centralized": 10629.77,
+      "fedAvg": 10428.65,
+      "localOnly": 10446.52,
+      "sp500": 10623.2
     },
     {
       "month": "2024-08",
-      "fedPlus": 11030.33,
-      "centralized": 10982.96,
-      "fedAvg": 11023.39,
-      "localOnly": 10891.46,
-      "sp500": 10947.18
+      "fedPlus": 10622.13,
+      "centralized": 10931.87,
+      "fedAvg": 10614.19,
+      "localOnly": 10714.24,
+      "sp500": 10871.42
     },
     {
       "month": "2024-09",
-      "fedPlus": 11178.62,
-      "centralized": 11192.48,
-      "fedAvg": 11161.32,
-      "localOnly": 11045.18,
-      "sp500": 11177.12
+      "fedPlus": 10830.1,
+      "centralized": 11039.74,
+      "fedAvg": 10709.46,
+      "localOnly": 10857.4,
+      "sp500": 11099.77
     },
     {
       "month": "2024-10",
-      "fedPlus": 11166.77,
-      "centralized": 11175.25,
-      "fedAvg": 11277.25,
-      "localOnly": 11142.53,
-      "sp500": 11077.38
+      "fedPlus": 10986.61,
+      "centralized": 11137.66,
+      "fedAvg": 10764.99,
+      "localOnly": 10925.83,
+      "sp500": 11000.72
     },
     {
       "month": "2024-11",
-      "fedPlus": 11747.01,
-      "centralized": 11689.88,
-      "fedAvg": 11831.79,
-      "localOnly": 11716.49,
-      "sp500": 11737.97
+      "fedPlus": 11512.42,
+      "centralized": 11703.68,
+      "fedAvg": 11380.52,
+      "localOnly": 11544.07,
+      "sp500": 11656.73
     },
     {
       "month": "2024-12",
-      "fedPlus": 11723.24,
-      "centralized": 11703.13,
-      "fedAvg": 11902.09,
-      "localOnly": 11619.41,
-      "sp500": 11455.55
+      "fedPlus": 11382.63,
+      "centralized": 11619.85,
+      "fedAvg": 11358.28,
+      "localOnly": 11486.69,
+      "sp500": 11376.27
     },
     {
       "month": "2025-01",
-      "fedPlus": 12056.1,
-      "centralized": 12071.67,
-      "fedAvg": 12393.9,
-      "localOnly": 11998.52,
-      "sp500": 11763.2
+      "fedPlus": 11972.97,
+      "centralized": 12073.05,
+      "fedAvg": 11752.71,
+      "localOnly": 11956.8,
+      "sp500": 11681.79
     },
     {
       "month": "2025-02",
-      "fedPlus": 12134.19,
-      "centralized": 11829.04,
-      "fedAvg": 12279.22,
-      "localOnly": 11952.75,
-      "sp500": 11613.87
+      "fedPlus": 12118.26,
+      "centralized": 12024.41,
+      "fedAvg": 11597.4,
+      "localOnly": 11854.77,
+      "sp500": 11533.49
     },
     {
       "month": "2025-03",
-      "fedPlus": 11358.46,
-      "centralized": 11150.43,
-      "fedAvg": 11614.15,
-      "localOnly": 11234.29,
-      "sp500": 10966.76
+      "fedPlus": 11564.36,
+      "centralized": 11193.53,
+      "fedAvg": 10903.55,
+      "localOnly": 11074.32,
+      "sp500": 10890.85
     },
     {
       "month": "2025-04",
-      "fedPlus": 11380.84,
-      "centralized": 11272.76,
-      "fedAvg": 11512.47,
-      "localOnly": 11110.74,
-      "sp500": 10871.67
+      "fedPlus": 11380.87,
+      "centralized": 11049.59,
+      "fedAvg": 10867.0,
+      "localOnly": 10849.21,
+      "sp500": 10796.43
     },
     {
       "month": "2025-05",
-      "fedPlus": 12179.19,
-      "centralized": 12093.08,
-      "fedAvg": 12196.9,
-      "localOnly": 11899.21,
-      "sp500": 11554.9
+      "fedPlus": 11951.34,
+      "centralized": 11864.49,
+      "fedAvg": 11648.9,
+      "localOnly": 11524.15,
+      "sp500": 11474.93
     },
     {
       "month": "2025-06",
-      "fedPlus": 12792.36,
-      "centralized": 12508.96,
-      "fedAvg": 12661.59,
-      "localOnly": 12388.23,
-      "sp500": 12148.66
+      "fedPlus": 12173.34,
+      "centralized": 12409.36,
+      "fedAvg": 12037.61,
+      "localOnly": 12001.61,
+      "sp500": 12064.58
     },
     {
       "month": "2025-07",
-      "fedPlus": 13138.07,
-      "centralized": 12861.6,
-      "fedAvg": 13104.88,
-      "localOnly": 12831.37,
-      "sp500": 12428.47
+      "fedPlus": 12433.85,
+      "centralized": 12859.8,
+      "fedAvg": 12582.72,
+      "localOnly": 12419.73,
+      "sp500": 12342.45
     },
     {
       "month": "2025-08",
-      "fedPlus": 13389.87,
-      "centralized": 13042.11,
-      "fedAvg": 13403.84,
-      "localOnly": 13016.58,
-      "sp500": 12683.49
+      "fedPlus": 12698.46,
+      "centralized": 13007.5,
+      "fedAvg": 12910.62,
+      "localOnly": 12682.98,
+      "sp500": 12595.71
     },
     {
       "month": "2025-09",
-      "fedPlus": 13758.59,
-      "centralized": 13275.96,
-      "fedAvg": 13795.89,
-      "localOnly": 13313.26,
-      "sp500": 13135.28
+      "fedPlus": 12962.29,
+      "centralized": 13273.11,
+      "fedAvg": 13284.08,
+      "localOnly": 12990.22,
+      "sp500": 13044.37
     },
     {
       "month": "2025-10",
-      "fedPlus": 14058.76,
-      "centralized": 13479.98,
-      "fedAvg": 14130.35,
-      "localOnly": 13530.96,
-      "sp500": 13448.39
+      "fedPlus": 13125.69,
+      "centralized": 13341.77,
+      "fedAvg": 13620.69,
+      "localOnly": 13309.5,
+      "sp500": 13355.32
     },
     {
       "month": "2025-11",
-      "fedPlus": 14265.79,
-      "centralized": 13461.16,
-      "fedAvg": 14218.35,
-      "localOnly": 13605.07,
-      "sp500": 13474.62
+      "fedPlus": 13148.05,
+      "centralized": 13427.6,
+      "fedAvg": 13630.47,
+      "localOnly": 13430.34,
+      "sp500": 13381.36
     },
     {
       "month": "2025-12",
-      "fedPlus": 14347.2,
-      "centralized": 13504.1,
-      "fedAvg": 14340.94,
-      "localOnly": 13699.84,
-      "sp500": 13485.36
+      "fedPlus": 13268.84,
+      "centralized": 13600.11,
+      "fedAvg": 13695.64,
+      "localOnly": 13464.51,
+      "sp500": 13392.03
     },
     {
       "month": "2026-01",
-      "fedPlus": 14640.88,
-      "centralized": 13947.81,
-      "fedAvg": 14603.95,
-      "localOnly": 14092.38,
-      "sp500": 13684.11
+      "fedPlus": 13671.02,
+      "centralized": 13998.01,
+      "fedAvg": 13830.63,
+      "localOnly": 13799.31,
+      "sp500": 13589.4
     },
     {
       "month": "2026-02",
-      "fedPlus": 14488.54,
-      "centralized": 13765.74,
-      "fedAvg": 14500.5,
-      "localOnly": 13936.47,
-      "sp500": 13565.85
+      "fedPlus": 13461.74,
+      "centralized": 13743.61,
+      "fedAvg": 13616.34,
+      "localOnly": 13669.71,
+      "sp500": 13471.96
     },
     {
       "month": "2026-03",
-      "fedPlus": 13977.54,
-      "centralized": 13217.56,
-      "fedAvg": 14033.13,
-      "localOnly": 13452.4,
-      "sp500": 12895.98
+      "fedPlus": 12963.79,
+      "centralized": 13075.68,
+      "fedAvg": 13137.05,
+      "localOnly": 13133.7,
+      "sp500": 12806.72
     },
     {
       "month": "2026-04",
-      "fedPlus": 15064.92,
-      "centralized": 14505.79,
-      "fedAvg": 15069.27,
-      "localOnly": 14514.04,
-      "sp500": 14250.73
+      "fedPlus": 13808.58,
+      "centralized": 14389.22,
+      "fedAvg": 14210.74,
+      "localOnly": 14161.81,
+      "sp500": 14152.1
     },
     {
       "month": "2026-05",
-      "fedPlus": 15220.2,
-      "centralized": 14613.45,
-      "fedAvg": 15248.17,
-      "localOnly": 14561.0,
-      "sp500": 15000.69
+      "fedPlus": 13828.21,
+      "centralized": 14351.67,
+      "fedAvg": 14286.17,
+      "localOnly": 14267.07,
+      "sp500": 14896.87
     },
     {
       "month": "2026-06",
-      "fedPlus": 14771.78,
-      "centralized": 14231.97,
-      "fedAvg": 15177.03,
-      "localOnly": 14090.93,
-      "sp500": 14846.29
+      "fedPlus": 13493.54,
+      "centralized": 14048.62,
+      "fedAvg": 13898.06,
+      "localOnly": 13818.57,
+      "sp500": 14743.54
     },
     {
       "month": "2026-07",
-      "fedPlus": 15666.02,
-      "centralized": 15063.97,
-      "fedAvg": 15953.04,
-      "localOnly": 14892.72,
-      "sp500": 14851.46
+      "fedPlus": 14253.95,
+      "centralized": 14979.49,
+      "fedAvg": 14482.25,
+      "localOnly": 14605.74,
+      "sp500": 14748.68
     },
     {
       "month": "2026-08",
-      "fedPlus": 15916.54,
-      "centralized": 15407.36,
-      "fedAvg": 16187.58,
-      "localOnly": 15138.76,
-      "sp500": 15249.47
+      "fedPlus": 14551.03,
+      "centralized": 15217.04,
+      "fedAvg": 14754.22,
+      "localOnly": 14840.21,
+      "sp500": 15143.93
     },
     {
       "month": "2026-09",
-      "fedPlus": 16101.17,
-      "centralized": 15617.18,
-      "fedAvg": 16258.25,
-      "localOnly": 15334.42,
-      "sp500": 15199.25
+      "fedPlus": 14502.16,
+      "centralized": 15297.82,
+      "fedAvg": 14874.24,
+      "localOnly": 15149.51,
+      "sp500": 15094.05
     },
     {
       "month": "2026-10",
-      "fedPlus": 16400.0,
-      "centralized": 15514.51,
-      "fedAvg": 16274.05,
-      "localOnly": 15578.14,
-      "sp500": 15061.53
+      "fedPlus": 14791.41,
+      "centralized": 15589.89,
+      "fedAvg": 15132.79,
+      "localOnly": 15352.68,
+      "sp500": 14957.29
     },
     {
       "month": "2026-11",
-      "fedPlus": 16139.98,
-      "centralized": 15086.52,
-      "fedAvg": 16210.1,
-      "localOnly": 15437.0,
-      "sp500": 14607.13
+      "fedPlus": 14607.26,
+      "centralized": 15507.86,
+      "fedAvg": 15044.35,
+      "localOnly": 15377.78,
+      "sp500": 14506.03
     },
     {
       "month": "2026-12",
-      "fedPlus": 16105.13,
-      "centralized": 15063.03,
-      "fedAvg": 16186.12,
-      "localOnly": 15431.33,
-      "sp500": 14719.63
+      "fedPlus": 14340.74,
+      "centralized": 15334.48,
+      "fedAvg": 14817.41,
+      "localOnly": 15150.91,
+      "sp500": 14330.87
     }
   ]
 }
