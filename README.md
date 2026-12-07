@@ -1,27 +1,34 @@
-# Hệ thống Quản lý Danh mục Đầu tư Liên hợp (Federated RL - Fed+)
+# Hệ thống Quản lý Danh mục Đầu tư Liên hợp Fed+ trên S&P 500 (Microsoft Azure)
 
-Đồ án môn **Điện toán đám mây (Cloud Computing)** — Bài tập 17: Quản lý danh mục đầu tư S&P 500 bảo vệ quyền riêng tư bằng thuật toán **Federated Reinforcement Learning (Fed+)**, tích hợp Dashboard quản trị, đa Trader tách biệt dữ liệu và Trợ lý AI tư vấn **Gemini**.
+Đồ án môn **Điện toán đám mây (IS402)** — **Đề tài 17**: Hệ thống quản lý danh mục đầu tư chứng khoán S&P 500 bảo vệ quyền riêng tư bằng thuật toán **Federated Reinforcement Learning (Fed+)**, triển khai kiến trúc đa dịch vụ trên **Microsoft Azure** (IaaS – PaaS – FaaS – SaaS).
 
-## Kiến trúc hệ thống
-- **Backend (`backend/`):** FastAPI + Google GenAI SDK (`gemini-3.5-flash-lite`), xác thực 2 quyền (`admin` & `trader`), hỗ trợ thêm/sửa/xóa Trader Nodes, đặt lệnh Mua/Bán và tự động tái cân bằng theo Fed+.
-- **Frontend (`frontend/`):** React (Vite) + Tailwind CSS v4 + Recharts + Nginx reverse proxy.
-- **Containerization:** Đóng gói hoàn chỉnh bằng `Dockerfile` và `docker-compose.yml` trên mạng cầu nối nội bộ `fedplus-net`.
+## Kiến trúc hệ thống & Dịch vụ Cloud
 
-## Chạy nhanh bằng Docker Compose
+- **IaaS (`Azure VM` – Ubuntu 24.04 LTS):** Vận hành cụm microservice container hóa bằng Docker & Docker Compose trên mạng nội bộ `cloud-net`, tích hợp chuyển mạch **Blue/Green Deployment** qua Nginx Gateway (`fedplus-gateway`).
+- **PaaS (`Azure Blob Storage` & `Azure Table Storage`):**
+  - **Blob Storage:** Lưu trữ phân tầng dữ liệu thị trường và đặc trưng kỹ thuật dưới định dạng CSV và nén cột **Parquet (Snappy)** (`raw-data`, `processed-data`, `results`).
+  - **Table Storage:** Lưu nhật ký lịch sử huấn luyện và đối chiếu các phương pháp trong bảng `TrainingLogs`.
+- **FaaS (`Azure Functions` – Python V2):** Microservice HTTP Trigger `/api/RiskCheck` đánh giá tự động rủi ro tập trung danh mục (`> 35%`) theo thời gian thực khi Trader tái cân bằng.
+- **Backend (`backend/`):** FastAPI + PyTorch (PPO, FedAvg, Fed+) + Google GenAI SDK (`gemini-3.5-flash-lite`), phân quyền 2 vai trò `admin` & `trader`, tích hợp ETL tự động (`scripts/etl.py`) và API đồng bộ tức thời (`POST /api/etl/trigger`).
+- **Frontend (`frontend/`):** React (Vite) + Tailwind CSS v4 + Recharts (AdminDashboard, TraderDashboard, AdvisorChatBot).
 
-1. Tạo file `backend/.env` từ `backend/.env.example` và điền `GEMINI_API_KEY` của bạn:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   GEMINI_MODEL=gemini-3.5-flash-lite
-   ```
-2. Khởi chạy toàn bộ cụm container:
-   ```bash
-   docker compose up --build -d
-   ```
-3. Truy cập ứng dụng tại: **http://localhost:5173** (API Swagger tại **http://localhost:8000/docs**).
+## Hướng dẫn triển khai nhanh bằng Docker Compose
 
-## Tài khoản Demo
-- **Admin (Central Server):** `admin` / `admin123`
-- **Trader 1 (Tech):** `trader` / `123456`
-- **Trader 2 (Finance):** `trader2` / `123456`
-- **Trader 3 (Energy & Health):** `trader3` / `123456`
+1. Tạo tệp cấu hình môi trường `backend/.env` từ `backend/.env.example` và điền các khóa dịch vụ:
+```env
+AUTH_SECRET=your_secret_key
+AZURE_STORAGE_CONNECTION_STRING=your_azure_storage_connection_string
+AZURE_RISKCHECK_URL=https://function-ggfhe6cxgwduccdw.eastasia-01.azurewebsites.net/api/RiskCheck
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+2. Khởi chạy cụm container Blue/Green và Nginx Gateway:
+```bash
+docker compose up -d --build
+```
+
+3. Chuyển đổi phiên bản không gián đoạn (Blue <-> Green):
+```bash
+./switch_slot.sh green
+```
